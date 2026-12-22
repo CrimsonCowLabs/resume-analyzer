@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "predev": "node scripts/copy-pdfjs.mjs",
@@ -18,7 +18,8 @@
     "test": "npm run build && playwright test",
     "test:only": "playwright test",
     "fixtures": "node scripts/make-fixtures.mjs",
-    "test:image": "bash scripts/test-image.sh"
+    "test:image": "bash scripts/test-image.sh",
+    "test:notifier-image": "bash scripts/test-notifier-image.sh"
   },
   "dependencies": {
     "better-auth": "1.7.31",

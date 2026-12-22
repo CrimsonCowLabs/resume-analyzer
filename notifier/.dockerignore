@@ -1,0 +1,7 @@
+# Everything stays out of the image unless it is listed here, so that local
+# settings can't end up in it.
+*
+!down.html
+!outage.ts
+!server.ts
+!settings.ts

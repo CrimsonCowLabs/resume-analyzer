@@ -51,6 +51,13 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - image: resume-analyzer
+            test: test:image
+          - image: resume-analyzer-notifier
+            test: test:notifier-image
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,17 +66,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:image
+      - run: npm run ${{ matrix.test }}
         env:
           IMAGE_TAG: ${{ github.sha }}
           KEEP_IMAGE: 1
       # Hands the exact image that was tested to the publish job.
       - if: github.ref == 'refs/heads/main'
-        run: docker save "ghcr.io/crimsoncowlabs/resume-analyzer:$GITHUB_SHA" | gzip > image.tar.gz
+        run: docker save "ghcr.io/crimsoncowlabs/${{ matrix.image }}:$GITHUB_SHA" | gzip > image.tar.gz
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
-          name: image
+          name: ${{ matrix.image }}
           path: image.tar.gz
           retention-days: 1
 
@@ -78,12 +85,15 @@ jobs:
     needs: [check, test, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        image: [resume-analyzer, resume-analyzer-notifier]
     permissions:
       packages: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: image
+          name: ${{ matrix.image }}
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -91,7 +101,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push the tested image
         env:
-          IMAGE: ghcr.io/crimsoncowlabs/resume-analyzer
+          IMAGE: ghcr.io/crimsoncowlabs/${{ matrix.image }}
         run: |
           docker load --input image.tar.gz
           docker push "$IMAGE:$GITHUB_SHA"

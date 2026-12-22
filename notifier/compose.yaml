@@ -1,0 +1,24 @@
+name: resume-analyzer-notifier
+
+services:
+  notifier:
+    image: ghcr.io/crimsoncowlabs/resume-analyzer-notifier:${IMAGE_TAG:-latest}
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${LISTEN_ADDRESS:-127.0.0.1}:${LISTEN_PORT:-3001}:3001"
+    # .env.example explains these. The notifier checks them as it starts, and
+    # says what is wrong with any it can't use.
+    environment:
+      APP_ADDRESS: ${APP_ADDRESS:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      ALERT_TO: ${ALERT_TO:-}
+    volumes:
+      - data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:

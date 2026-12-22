@@ -50,9 +50,30 @@ Data lives in the container's `/data` directory, on a Docker volume that survive
 
 `/resumeanalyzer/health` answers `ok` with status 200 while the app is up.
 
+## Handle Outages
+
+The app can't report its own Outage, so a small separate service, the outage notifier, runs beside the public proxy. During an Outage the proxy passes it each failed visit. It answers with a page saying that the site isn't responding, and emails the maintainer if the app still doesn't answer 2 minutes later. It sends at most one email in any 24 hours. Everything it needs is in `notifier/`:
+
+1. Copy `compose.yaml` and `.env.example` to the proxy's machine, rename the second to `.env`, and fill it in.
+2. Start the notifier with `docker compose up --detach --no-build`.
+3. Copy `down.html` there too. The proxy serves this copy if the notifier is down as well. Copy it again, along with the policy in the proxy's configuration, whenever it changes.
+4. Add the marked parts of `Caddyfile.example` to the proxy's configuration, and run `caddy validate` before loading it.
+
+| Setting          | Default     | Meaning                                                              |
+| ---------------- | ----------- | -------------------------------------------------------------------- |
+| `APP_ADDRESS`    | required    | Address at which this machine reaches the app, without the path      |
+| `RESEND_API_KEY` | required    | Key for sending email through Resend                                 |
+| `EMAIL_FROM`     | required    | Sender of the email, on a domain verified in Resend                  |
+| `ALERT_TO`       | required    | Address the email goes to                                            |
+| `LISTEN_ADDRESS` | `127.0.0.1` | Address on the host to listen on. Never one the public can reach     |
+| `LISTEN_PORT`    | `3001`      | Port on the host to listen on                                        |
+| `IMAGE_TAG`      | `latest`    | Published image to run: `latest`, or a full commit SHA               |
+
+The notifier remembers unfinished checks and its last email in `/data`, on a Docker volume. If an email can't be sent, it tries again every 10 minutes and says so in its log. Anyone who can reach its port can cause a check, so only the proxy should.
+
 ## Develop
 
-You need Node.js 22 or later. CI and the Docker image use Node.js 24.
+You need Node.js 22.18 or later. CI and the Docker image use Node.js 24.
 
 ```sh
 npm ci
@@ -67,10 +88,11 @@ In development you need no settings. Signups are closed as usual, so open them w
 | `npm run lint`       | Lints everything                                                                    |
 | `npm run typecheck`  | Checks types                                                                        |
 | `npm run build`      | Builds the production app                                                           |
-| `npm test`           | Builds the app, then runs every test against it in a browser                        |
+| `npm test`           | Builds the app, then runs every test against it, except those that need containers  |
 | `npm run test:only`  | Runs tests against the last build, such as `npm run test:only -- tests/health.spec.ts` |
 | `npm run fixtures`   | Redraws the synthetic PDFs, after a change to `scripts/make-fixtures.mjs`           |
 | `npm run test:image` | Builds the Docker image and runs the tests tagged `@image` against its container    |
+| `npm run test:notifier-image` | Builds the outage notifier's image, then tests it and the example proxy configuration in containers. Needs Linux |
 
 The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows it. When a change there, or a new version of PDF.js, can change an Analysis, increase `RULES_VERSION`.
 
@@ -78,9 +100,9 @@ Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them int
 
 `accounts/` holds sign-in and sessions, on top of [Better Auth](https://www.better-auth.com). `currentUser()` there returns the signed-in User. `server/` holds what features share: settings, the database and its migrations, email and rate limits.
 
-The tests start their own copies of the app on free ports, each with a temporary data directory, so they can run beside each other and beside `npm run dev`. `TEST_SUPPORT_DIR` gives those copies a fake inbox and a clock that tests can move. The app refuses to start with it unless `PUBLIC_ORIGIN` is on localhost.
+The tests start their own copies of the app on free ports, each with a temporary data directory, so they can run beside each other and beside `npm run dev`. The outage notifier's tests load their fake inbox and clock from `tests/support/`, so its own code has no test mode. For the app, `TEST_SUPPORT_DIR` gives its copies a fake inbox and a clock that tests can move. The app refuses to start with it unless `PUBLIC_ORIGIN` is on localhost.
 
-GitHub Actions runs all of these except `fixtures` on pull requests and on `main`. From `main` it then publishes the image it tested to `ghcr.io/crimsoncowlabs/resume-analyzer`, tagged `latest` and with the commit SHA.
+GitHub Actions runs all of these except `fixtures` on pull requests and on `main`. From `main` it then publishes the images it tested to `ghcr.io/crimsoncowlabs/resume-analyzer` and `ghcr.io/crimsoncowlabs/resume-analyzer-notifier`, tagged `latest` and with the commit SHA.
 
 ## License
 
