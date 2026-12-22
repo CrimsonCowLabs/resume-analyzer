@@ -6,6 +6,10 @@ const isDev = process.env.NODE_ENV === "development";
  * The app shares an origin with the marketing site (ADR-0002), so 'self' covers
  * that site too. Scripts therefore need this response's nonce, and are never
  * allowed just for coming from the same origin.
+ *
+ * PDF.js needs nothing extra. 'strict-dynamic' lets a trusted script start its
+ * worker, and the worker's own response carries this policy too. WebAssembly
+ * stays blocked, so PDF.js uses its slower JavaScript image decoders instead.
  */
 function contentSecurityPolicy(nonce: string): string {
   return [

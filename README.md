@@ -4,7 +4,7 @@ Upload your resume PDF and see it the way an applicant tracking system (ATS) doe
 
 A resume that looks good on screen can come out scrambled once an ATS extracts its text. This project aims to show you what your PDF looks like after you upload it.
 
-**Status:** early. The landing page works; you can't upload a resume yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
+**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`; you can't upload your own yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
 
 The app is served under the path `/resumeanalyzer`, in development as well as in production.
 
@@ -57,11 +57,16 @@ npm run dev                       # http://localhost:3000/resumeanalyzer
 | `npm run build`      | Builds the production app                                                           |
 | `npm test`           | Builds the app, then runs every test against it in a browser                        |
 | `npm run test:only`  | Runs tests against the last build, such as `npm run test:only -- tests/health.spec.ts` |
+| `npm run fixtures`   | Redraws the synthetic PDFs, after a change to `scripts/make-fixtures.mjs`           |
 | `npm run test:image` | Builds the Docker image and runs the tests tagged `@image` against its container    |
+
+The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows it. When a change there, or a new version of PDF.js, can change an Analysis, increase `RULES_VERSION`.
+
+Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them into `public/fixtures/` for the Sample Analysis and `tests/fixtures/` for the tests.
 
 The tests start their own copies of the app on free ports, each with a temporary data directory, so they can run beside each other and beside `npm run dev`.
 
-GitHub Actions runs all of these on pull requests and on `main`. From `main` it then publishes the image it tested to `ghcr.io/crimsoncowlabs/resume-analyzer`, tagged `latest` and with the commit SHA.
+GitHub Actions runs all of these except `fixtures` on pull requests and on `main`. From `main` it then publishes the image it tested to `ghcr.io/crimsoncowlabs/resume-analyzer`, tagged `latest` and with the commit SHA.
 
 ## License
 

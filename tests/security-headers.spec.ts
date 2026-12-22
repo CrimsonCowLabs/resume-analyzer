@@ -1,6 +1,10 @@
 import { BASE_PATH, expect, test } from "./support/test";
 
-const pages = [BASE_PATH, `${BASE_PATH}/no-such-page`];
+const pages = [
+  BASE_PATH,
+  `${BASE_PATH}/sample`,
+  `${BASE_PATH}/no-such-page`,
+];
 
 function parsePolicy(header: string | undefined) {
   return new Map(

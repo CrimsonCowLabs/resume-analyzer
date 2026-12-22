@@ -1,11 +1,14 @@
 # Everything stays out of the build unless it is listed here, so that local
 # settings, data and resumes can't end up in the public image.
 *
+!analysis
 !app
 !public
 !scripts/copy-assets.mjs
+!scripts/copy-pdfjs.mjs
 !next.config.ts
 !package.json
 !package-lock.json
 !proxy.ts
 !tsconfig.json
+public/pdfjs

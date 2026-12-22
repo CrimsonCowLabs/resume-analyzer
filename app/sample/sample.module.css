@@ -1,0 +1,13 @@
+.intro {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 1rem 2rem;
+}
+
+.intro h1 {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+}
+
+.intro p {
+  max-width: 42rem;
+}

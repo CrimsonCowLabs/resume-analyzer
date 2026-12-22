@@ -8,27 +8,33 @@
     "node": ">=22"
   },
   "scripts": {
+    "predev": "node scripts/copy-pdfjs.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-pdfjs.mjs",
     "build": "next build && node scripts/copy-assets.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "npm run build && playwright test",
     "test:only": "playwright test",
+    "fixtures": "node scripts/make-fixtures.mjs",
     "test:image": "bash scripts/test-image.sh"
   },
   "dependencies": {
     "next": "16.5.3",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
+    "@types/pdfkit": "0.17.7",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "pdfkit": "0.21.0",
     "typescript": "6.0.3"
   }
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import styles from "./page.module.css";
 
 export default function LandingPage() {
@@ -9,6 +10,9 @@ export default function LandingPage() {
           Most employers feed your resume into an applicant tracking system
           (ATS) before a person sees it. Resume Analyzer shows you what comes
           out the other side, what went wrong and how to fix it.
+        </p>
+        <p>
+          <Link href="/sample">See a Sample Analysis</Link>
         </p>
         <p className={styles.status}>
           Uploads aren&rsquo;t open yet. We&rsquo;re still building this.

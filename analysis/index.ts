@@ -1,0 +1,33 @@
+import { findProblems } from "./findings";
+import { readPdf } from "./read-pdf";
+import type { AnalysisResult } from "./types";
+
+export type * from "./types";
+
+/**
+ * Increase this whenever a change to the rules, or to PDF.js, can change an
+ * Analysis. Stored Analyses made by an older version are then made again.
+ */
+export const RULES_VERSION = 1;
+
+export const MAX_PAGES = 10;
+
+/**
+ * Reads a PDF as a Generic ATS would. The same bytes always give the same
+ * result, and a PDF that can't be analysed is a rejection, not an exception.
+ */
+export async function analyse(pdf: Uint8Array): Promise<AnalysisResult> {
+  const read = await readPdf(pdf, MAX_PAGES);
+  if (!read.ok) return read;
+
+  const { parsed } = read;
+  return {
+    ok: true,
+    analysis: {
+      rulesVersion: RULES_VERSION,
+      pages: parsed.pages.map(({ width, height }) => ({ width, height })),
+      extractedText: parsed.text,
+      findings: findProblems(parsed),
+    },
+  };
+}

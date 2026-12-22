@@ -1,0 +1,197 @@
+.results {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.analysis,
+.viewer {
+  min-width: 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tabs button {
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.panel {
+  padding-top: 1.5rem;
+}
+
+.findings {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.finding,
+.clean {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  background: var(--paper);
+}
+
+.finding h2,
+.clean h2,
+.viewer h2 {
+  font-size: 1.375rem;
+}
+
+.severity {
+  padding: 0.125rem 0.625rem;
+  border: 2px solid var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.finding[data-severity="critical"] .severity {
+  border-color: var(--critical);
+  background: var(--critical);
+  color: var(--paper);
+}
+
+.finding[data-severity="warning"] .severity {
+  background: var(--highlight);
+}
+
+.finding dt {
+  font-weight: 700;
+}
+
+.finding dd + dt {
+  margin-top: 0.75rem;
+}
+
+.action {
+  min-height: 2.75rem;
+  padding: 0.375rem 1rem;
+  border: 2px solid var(--link);
+  background: var(--paper);
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.action[aria-pressed="true"] {
+  background: var(--link);
+  color: var(--paper);
+}
+
+.action[aria-pressed="true"]::before {
+  content: "\2713\00a0" / "";
+}
+
+.extracted {
+  display: grid;
+  gap: 1rem;
+}
+
+.extracted pre {
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--machine);
+  color: var(--machine-text);
+  font: 0.9375rem/1.7 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.viewer {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* Stays in view on a phone, so that the way back is there on every page. */
+.viewerHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  background: var(--page);
+}
+
+.pages {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.pages[hidden] {
+  display: none;
+}
+
+.page {
+  position: relative;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(22 33 31 / 25%);
+}
+
+.page canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The outline shows the place without relying on its colour, and stands clear of
+   the text so that small text stays readable. */
+.highlight {
+  position: absolute;
+  background: rgb(255 224 74 / 35%);
+  outline: 3px solid var(--critical);
+  outline-offset: 3px;
+}
+
+@media (min-width: 56rem) {
+  .results {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  /* Keeps the PDF in view while a long list of Findings scrolls past. */
+  .viewer {
+    position: sticky;
+    top: 1rem;
+    grid-template-rows: auto 1fr;
+    max-height: calc(100vh - 2rem);
+  }
+
+  .pages {
+    overflow: auto;
+  }
+
+  .return {
+    display: none;
+  }
+}
