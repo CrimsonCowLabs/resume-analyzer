@@ -1,0 +1,41 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * The app shares an origin with the marketing site (ADR-0002), so 'self' covers
+ * that site too. Scripts therefore need this response's nonce, and are never
+ * allowed just for coming from the same origin.
+ */
+function contentSecurityPolicy(nonce: string): string {
+  return [
+    "default-src 'none'",
+    // React needs eval in development only.
+    `script-src 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' ${isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    "img-src 'self'",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "form-action 'self'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+export function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const policy = contentSecurityPolicy(nonce);
+
+  // Next.js reads the nonce from the request's policy and adds it to the
+  // scripts and styles it renders.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("Content-Security-Policy", policy);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
+export const config = {
+  matcher: ["/", "/((?!_next/static/|health$).*)"],
+};

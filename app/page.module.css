@@ -1,0 +1,125 @@
+.intro {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 46rem;
+  padding-block: clamp(2rem, 7vw, 4.5rem);
+}
+
+.intro p {
+  max-width: 38rem;
+  font-size: 1.1875rem;
+}
+
+.intro .status {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.example {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.comparison {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.comparison figure {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.comparison figcaption {
+  font-weight: 600;
+}
+
+.paper,
+.machine {
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.paper {
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(22 33 31 / 25%);
+  font-size: 0.9375rem;
+}
+
+.name {
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid var(--ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.columns > div {
+  min-width: 0;
+}
+
+.label {
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.columns p + .label {
+  margin-top: 0.75rem;
+}
+
+.machine {
+  background: var(--machine);
+  color: var(--machine-text);
+  font: 0.9375rem/1.9 var(--mono);
+}
+
+.machine mark {
+  padding-inline: 0.25em;
+  background: var(--highlight);
+  color: var(--ink);
+}
+
+.note {
+  max-width: 42rem;
+}
+
+.results,
+.generic {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: clamp(3.5rem, 9vw, 5.5rem);
+}
+
+.parts {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.parts > div {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
+}
+
+.generic p {
+  max-width: 42rem;
+}
+
+@media (min-width: 48rem) {
+  .comparison {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .parts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

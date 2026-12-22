@@ -6,3 +6,14 @@
 # Keep personal resumes out of this public repo; synthetic test PDFs go in a fixtures/ directory
 *.pdf
 !**/fixtures/**/*.pdf
+
+# Dependencies and generated files
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# Local data
+/data/

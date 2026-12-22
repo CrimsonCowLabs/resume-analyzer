@@ -1,0 +1,17 @@
+name: resume-analyzer
+
+services:
+  app:
+    image: ghcr.io/crimsoncowlabs/resume-analyzer:${IMAGE_TAG:-latest}
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${LISTEN_ADDRESS:-127.0.0.1}:${LISTEN_PORT:-3000}:3000"
+    volumes:
+      - data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
