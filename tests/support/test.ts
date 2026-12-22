@@ -2,7 +2,7 @@ import { test as base } from "@playwright/test";
 import { startApp } from "./start-app";
 
 export { expect } from "@playwright/test";
-export { startApp } from "./start-app";
+export { startApp, type RunningApp } from "./start-app";
 
 export const BASE_PATH = "/resumeanalyzer";
 

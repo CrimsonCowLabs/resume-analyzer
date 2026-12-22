@@ -1,0 +1,66 @@
+.main {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 38rem;
+}
+
+main.main {
+  padding-block: clamp(2rem, 7vw, 4.5rem);
+}
+
+.main h1 {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+}
+
+.main h2 {
+  font-size: 1.25rem;
+}
+
+.notice {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--paper);
+  border-left: 4px solid var(--link);
+}
+
+.form {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.form label {
+  font-weight: 600;
+}
+
+.form input {
+  width: 100%;
+  max-width: 26rem;
+  padding: 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.form button {
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: var(--link);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.problem {
+  color: var(--critical);
+}

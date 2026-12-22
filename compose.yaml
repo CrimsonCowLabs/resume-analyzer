@@ -8,6 +8,19 @@ services:
     restart: unless-stopped
     ports:
       - "${LISTEN_ADDRESS:-127.0.0.1}:${LISTEN_PORT:-3000}:3000"
+    # .env.example explains these. The app checks them as it starts, and says
+    # what is wrong with any it can't use.
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      SIGNUPS_OPEN: ${SIGNUPS_OPEN:-}
+      LINKS_PER_EMAIL: ${LINKS_PER_EMAIL:-}
+      LINKS_PER_CLIENT: ${LINKS_PER_CLIENT:-}
+      LINKS_WINDOW_MINUTES: ${LINKS_WINDOW_MINUTES:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      CLIENT_ADDRESS_HEADER: ${CLIENT_ADDRESS_HEADER:-}
     volumes:
       - data:/data
     cap_drop: [ALL]

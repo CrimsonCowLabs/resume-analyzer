@@ -9,6 +9,10 @@ cd "$(dirname "$0")/.."
 project="resume-analyzer-test-$$"
 export IMAGE_TAG="${IMAGE_TAG:-$project}"
 export LISTEN_ADDRESS=127.0.0.1 LISTEN_PORT=0
+# Made-up settings, enough to start. No @image test signs in or sends email.
+export PUBLIC_ORIGIN=http://localhost:3000
+export AUTH_SECRET=a-secret-that-only-the-tests-use
+export RESEND_API_KEY=made-up EMAIL_FROM=links@example.com
 compose=(docker compose --project-name "$project" --env-file /dev/null)
 
 cleanup() {
