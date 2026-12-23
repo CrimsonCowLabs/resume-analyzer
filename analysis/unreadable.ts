@@ -10,12 +10,10 @@ import type {
   ParsedProfile,
   Region,
 } from "./types.ts";
+import { EXPLAIN_SIGN, list, MEANINGLESS, NO_MEANING, quote } from "./wording.ts";
 
 const LETTER = /[\p{L}\p{N}]/gu;
 
-/** Codes that stand for no letter or sign that others agree on. */
-const NO_MEANING = String.raw`\p{Co}\p{Cc}\uFFFD\uFFFE\uFFFF\u{FDD0}-\u{FDEF}`;
-const MEANINGLESS = new RegExp(`(?!\\s)[${NO_MEANING}]`, "gu");
 const INSIDE_WORD = new RegExp(`[\\p{L}\\p{N}][${NO_MEANING}]{1,9}[\\p{L}\\p{N}]`, "gu");
 
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
@@ -213,8 +211,6 @@ function garbledText(
     ...(where.length > 0 && { location: toLocation(where) }),
   };
 }
-
-const EXPLAIN_SIGN = "A □ here is a code that stands for no ordinary character.";
 
 function strayCharacters(
   pdf: ParsedPdf,
@@ -629,25 +625,6 @@ function joinImages(regions: Region[]): { region: Region; share: number }[] {
 
 const share = (part: number) =>
   part >= 0.995 ? "all" : part < 0.01 ? "less than 1%" : `about ${Math.round(part * 100)}%`;
-
-/** Joins parts of a sentence with commas and an "and". */
-const list = (parts: string[]) =>
-  parts.length < 2
-    ? parts.join("")
-    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-
-/**
- * Quotes text so that it can't upset the sentence around it. That leaves out
- * line breaks, codes that show as nothing, and those that turn text around.
- */
-function quote(text: string, longest: number): string {
-  const safe = Array.from(
-    text.replace(/\s+/g, " ").replace(MEANINGLESS, "□").replace(/\p{Cf}/gu, "").trim(),
-  );
-  return safe.length > longest
-    ? `“${safe.slice(0, longest).join("").trim()}…”`
-    : `“${safe.join("")}”`;
-}
 
 const runsBetween = ({ runs }: ParsedPdf, start: number, end: number) =>
   runs.filter((run) => run.end > start && run.start < end);

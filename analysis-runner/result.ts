@@ -18,6 +18,7 @@ const findingTypes: Each<FindingType> = {
   "no-name": "no-name",
   "no-section-heading": "no-section-heading",
   "job-dates": "job-dates",
+  "reading-order": "reading-order",
   "link-not-written-out": "link-not-written-out",
   "contact-in-margin": "contact-in-margin",
   "hidden-text": "hidden-text",

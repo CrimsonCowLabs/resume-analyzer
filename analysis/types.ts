@@ -82,6 +82,7 @@ export type FindingType =
   | "no-name"
   | "no-section-heading"
   | "job-dates"
+  | "reading-order"
   | "link-not-written-out"
   | "contact-in-margin"
   | "hidden-text"

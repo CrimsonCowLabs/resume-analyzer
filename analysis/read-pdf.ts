@@ -49,6 +49,8 @@ export type TextRun = PlacedText & {
   font: number;
   /** Whether the PDF marks it as outside the content, like a page header. */
   isArtifact: boolean;
+  /** Whether it runs level across the page as displayed, and isn't upside down. */
+  isLevel: boolean;
 };
 
 export type PdfFont = {
@@ -171,7 +173,7 @@ async function readPage(page: PDFPageProxy) {
   const annotations: { url?: string; rect: number[] }[] =
     await page.getAnnotations();
   // Text is left exactly as stored, joined letters such as "ﬁ" included.
-  const { items } = await page.getTextContent({
+  const { items, styles } = await page.getTextContent({
     disableNormalization: true,
     // Adds markers between the pieces of text, and leaves those as they were.
     includeMarkedContent: true,
@@ -179,7 +181,13 @@ async function readPage(page: PDFPageProxy) {
   const drawing = await readPageDrawing(page);
   // Lets go of what only drawing the page would need.
   page.cleanup();
-  return { viewport: page.getViewport({ scale: 1 }), items, annotations, drawing };
+  return {
+    viewport: page.getViewport({ scale: 1 }),
+    items,
+    styles,
+    annotations,
+    drawing,
+  };
 }
 
 /**
@@ -227,7 +235,7 @@ function toText(
   // PDF.js's own names for fonts differ each time, so number them instead.
   const numbers = new Map<string, number>();
   const fonts: PdfFont[] = [];
-  for (const [index, { items, viewport, drawing }] of rawPages.entries()) {
+  for (const [index, { items, styles, viewport, drawing }] of rawPages.entries()) {
     if (index > 0) text += "\n";
     const findGlyphs = glyphFinder(drawing.glyphs);
     const marks: (string | null)[] = [];
@@ -268,6 +276,8 @@ function toText(
           fontSize: item.height,
           font,
           isArtifact: marks.includes("Artifact"),
+          isLevel:
+            !styles[item.fontName]?.vertical && isLevel(item.transform, viewport),
         });
       }
       text += item.str + (item.hasEOL ? "\n" : "");
@@ -398,6 +408,16 @@ function textCorners({
       y + (b / along) * right + (d / up) * rise,
     ]),
   );
+}
+
+/** Allows for a page that was scanned a little askew. */
+const MOST_SLANT = 0.05;
+
+function isLevel([a = 0, b = 0]: number[], { transform }: PageViewport): boolean {
+  const [right = 0, rightDown = 0, up = 0, upDown = 0] = transform as number[];
+  const across = a * right + b * up;
+  const down = a * rightDown + b * upDown;
+  return across > 0 && Math.abs(down) <= MOST_SLANT * across;
 }
 
 function toLinks(

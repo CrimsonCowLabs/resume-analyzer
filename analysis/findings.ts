@@ -1,6 +1,7 @@
 import { EMAIL, phoneDigits, writtenContacts } from "./contact.ts";
 import { locate, occurrences, toLocation, union } from "./locate.ts";
 import type { ParsedPdf, TextRun } from "./read-pdf.ts";
+import { readingOrder } from "./reading-order.ts";
 import { readSections } from "./sections.ts";
 import { hiddenText, largeImage, noReadableText, oddText } from "./unreadable.ts";
 import { readWork } from "./work.ts";
@@ -23,6 +24,7 @@ const rules: Rule[] = [
   jobDates,
   linkNotWrittenOut,
   contactInMargin,
+  readingOrder,
   hiddenText,
   largeImage,
 ];
@@ -34,8 +36,9 @@ const rules: Rule[] = [
 const needEnglish = new Set<Rule>([noName, noSectionHeading, jobDates]);
 
 /**
- * Those that report something they couldn't find. In text that is garbled
- * throughout they would only repeat that, with the wrong cause.
+ * Those that report something they couldn't find, or quote the text to show its
+ * order. In text that is garbled throughout they would only repeat that, with the
+ * wrong cause, or show nothing that anyone can read.
  */
 const needReadable = new Set<Rule>([
   noName,
@@ -44,6 +47,7 @@ const needReadable = new Set<Rule>([
   noSectionHeading,
   jobDates,
   linkNotWrittenOut,
+  readingOrder,
 ]);
 
 const rank: Record<Severity, number> = { critical: 0, warning: 1, note: 2 };
