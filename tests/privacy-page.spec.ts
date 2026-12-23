@@ -50,6 +50,7 @@ test.describe("privacy page", { tag: "@image" }, () => {
       ).toBeVisible();
     }
     await expect(stored).toContainText("analysed on our server");
+    await expect(stored).toContainText("count uploads by account");
   });
 
   test("says who could see it", async ({ page }) => {
@@ -95,8 +96,13 @@ test.describe("privacy page", { tag: "@image" }, () => {
   test("says what isn't ready yet", async ({ page }) => {
     await page.goto(PRIVACY);
 
-    const notice = page.getByText("Uploads aren’t open yet");
-    for (const part of ["passkey", "delete your account", "90-day cleanup"]) {
+    const notice = page.getByText("We’re still building these");
+    for (const part of [
+      "replace or delete your Resume",
+      "passkey",
+      "delete your account",
+      "90-day cleanup",
+    ]) {
       await expect(notice).toContainText(part);
     }
   });

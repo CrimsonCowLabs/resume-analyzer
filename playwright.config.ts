@@ -5,8 +5,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: 4,
-  // These need what `npm run test:notifier-image` sets up.
-  grepInvert: process.env.NOTIFIER_ORIGIN ? undefined : /@containers/,
+  // These need what `npm run test:notifier-image` or `npm run test:image` sets up.
+  grepInvert: [
+    ...(process.env.NOTIFIER_ORIGIN ? [] : [/@containers/]),
+    ...(process.env.UPLOAD_CONTAINER ? [] : [/@upload-container/]),
+  ],
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     ...devices["Desktop Chrome"],

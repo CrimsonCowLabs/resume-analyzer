@@ -7,7 +7,7 @@ import {
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 // Registers PDF.js's parser, which it would otherwise look for at run time.
 import "pdfjs-dist/legacy/build/pdf.worker.mjs";
-import type { PageSize, Region, Rejection } from "./types";
+import type { PageSize, Region, Rejection } from "./types.ts";
 
 /** What the rules need to know about a PDF. */
 export type ParsedPdf = {

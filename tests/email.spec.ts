@@ -80,7 +80,7 @@ test("magic links go through Resend and stay out of the logs", async ({
   expect(link).toContain(`${app.origin}${BASE_PATH}/sign-in/link#`);
 
   // Using it twice covers what is logged for a refusal too.
-  for (const heading of ["See what a machine", "This link no longer works"]) {
+  for (const heading of ["Upload your Resume", "This link no longer works"]) {
     await page.context().clearCookies();
     await openLink(page, link);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();

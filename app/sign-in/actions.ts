@@ -24,7 +24,7 @@ export type LinkState = "ready" | "invalid-link" | "signups-closed";
 export async function completeSignInAction(form: FormData): Promise<LinkState> {
   const result = await completeSignIn(String(form.get("token") ?? ""));
   if (result !== "signed-in") return result;
-  redirect("/", RedirectType.replace);
+  redirect("/resume", RedirectType.replace);
 }
 
 export async function signOutAction() {

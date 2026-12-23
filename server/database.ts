@@ -17,6 +17,11 @@ const migrations = [
   ) STRICT;
   CREATE INDEX rate_limit_use_key ON rate_limit_use (key);
   CREATE INDEX rate_limit_use_expires_at ON rate_limit_use (expires_at);`,
+  // The Resume itself is in files, which `resumes/` looks after.
+  `CREATE TABLE resume (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE
+  ) STRICT;`,
 ];
 
 /** The one connection that everything shares, Better Auth included. */

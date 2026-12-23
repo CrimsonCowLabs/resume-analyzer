@@ -15,6 +15,17 @@
   font-size: 1rem;
 }
 
+.retry {
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: var(--link);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .example {
   display: grid;
   gap: 1.5rem;

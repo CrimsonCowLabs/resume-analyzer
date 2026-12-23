@@ -1,5 +1,5 @@
-import type { ParsedPdf } from "./read-pdf";
-import type { Finding, Location, Severity } from "./types";
+import type { ParsedPdf } from "./read-pdf.ts";
+import type { Finding, Location, Severity } from "./types.ts";
 
 type Rule = (pdf: ParsedPdf) => Finding[];
 

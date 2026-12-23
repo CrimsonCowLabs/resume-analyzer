@@ -1,0 +1,534 @@
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { request } from "node:http";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { Browser, Page } from "@playwright/test";
+import { expectSignedOut, signIn } from "./support/sign-in";
+import {
+  BASE_PATH,
+  expect,
+  startApp,
+  test as base,
+  type RunningApp,
+} from "./support/test";
+import { expectResume, fixture, post, upload } from "./support/upload";
+
+const MB = 1024 * 1024;
+const RESUME = `${BASE_PATH}/resume`;
+
+/** Gives each test an app of its own, because they use up limits. */
+const test = base.extend<{ settings: Record<string, string>; app: RunningApp }>(
+  {
+    settings: [{}, { option: true }],
+    app: async ({ settings }, use) => {
+      const app = await startApp(settings);
+      await use(app);
+      await app.stop();
+    },
+  },
+);
+
+/** Signs someone in, in a browser session of their own. */
+async function newUser(browser: Browser, app: RunningApp, email: string) {
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, app, email);
+  return page;
+}
+
+const expectUploadPage = (page: Page) =>
+  expect(
+    page.getByRole("heading", { level: 1, name: "Upload your Resume" }),
+  ).toBeVisible();
+
+const pdfUrlOn = (page: Page) =>
+  page
+    .waitForResponse((response) => response.url().endsWith("/pdf"))
+    .then((response) => response.url());
+
+const savedDirectories = (app: RunningApp) =>
+  readdir(path.join(app.dataDir, "resumes"));
+
+test("a User uploads a Resume, sees its Analysis, and finds it at the next sign-in", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  await expectUploadPage(page);
+  const main = page.getByRole("main");
+  for (const limit of [
+    "PDF files only",
+    "Up to 5 MB",
+    "Up to 10 pages",
+    "No password protection",
+  ]) {
+    await expect(main.getByText(limit)).toBeVisible();
+  }
+
+  // Holds the upload back, to see what is shown in the meantime.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/resume/upload", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await upload(page, fixture("no-email"));
+  await expect(page.getByRole("status")).toHaveText(
+    "Step 1 of 2: uploading your Resume",
+  );
+  await expect(
+    page.getByRole("button", { name: "Upload and analyse" }),
+  ).toBeDisabled();
+  release();
+
+  await expect(
+    page.getByRole("heading", { name: "No email address found" }),
+  ).toBeVisible();
+  await expect(page.getByText("You can have one Resume at a time")).toBeVisible();
+  await expectResume(page, "Jo Sample");
+  // "Loading the PDF" gives way to nothing once every page has been drawn.
+  await expect(page.getByRole("status").filter({ hasText: "Loading" })).toBeHidden();
+  await expect(page.getByRole("alert").filter({ hasText: "PDF" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expectSignedOut(page);
+  await signIn(page, app, "jo@example.com");
+  await expectResume(page, "Jo Sample");
+});
+
+test("a Resume is kept when the app restarts, and leftovers are removed", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  await upload(page, fixture("clean-resume"));
+  await expectResume(page, "Jo Sample");
+  const resumes = path.join(app.dataDir, "resumes");
+  const saved = await readdir(resumes);
+
+  // What a stop halfway through saving leaves behind.
+  await app.crash();
+  await mkdir(path.join(resumes, "unfinished"));
+  await writeFile(path.join(resumes, "unfinished", "resume.pdf"), "%PDF-");
+
+  const restarted = await startApp({ DATA_DIR: app.dataDir });
+  try {
+    expect(await readdir(resumes)).toEqual(saved);
+    await page.goto(restarted.origin + RESUME);
+    await expectResume(page, "Jo Sample");
+
+    // As after a damaged disk, or a restored backup, which leaves Resumes out.
+    await restarted.crash();
+    await rm(path.join(resumes, saved[0]!, "analysis.json"));
+  } finally {
+    await restarted.stop();
+  }
+  const restored = await startApp({ DATA_DIR: app.dataDir });
+  try {
+    await page.goto(restored.origin + RESUME);
+    await upload(page, fixture("clean-resume"));
+    await expectResume(page, "Jo Sample");
+  } finally {
+    await restored.stop();
+  }
+});
+
+test("each file that can't be used gets its own message, and nothing is kept", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  for (const [file, message] of [
+    [fixture("not-a-pdf"), "This isn’t a PDF"],
+    [fixture("damaged"), "This PDF is damaged"],
+    [fixture("password-protected"), "This PDF is password-protected"],
+    [fixture("eleven-pages"), "This PDF has more than 10 pages"],
+    [
+      {
+        name: "large.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.alloc(5 * MB + 1),
+      },
+      "This file is larger than 5 MB",
+    ],
+  ] as const) {
+    await upload(page, file);
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      message,
+    );
+  }
+  expect(await savedDirectories(app)).toEqual([]);
+
+  // What matters is what is in the file, not its name or type. This one is as
+  // large as a file may be.
+  const pdf = readFileSync(fixture("ten-pages"));
+  await upload(page, {
+    name: "resume.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.concat([pdf, Buffer.alloc(5 * MB - pdf.length, "\n")]),
+  });
+  await expectResume(page, "Page 10");
+});
+
+test("choosing no file says so", async ({ page, app }) => {
+  await signIn(page, app, "jo@example.com");
+  await page.getByRole("button", { name: "Upload and analyse" }).click();
+
+  await expect(page.getByText("Choose a PDF first.")).toBeVisible();
+});
+
+test("the app stops reading a body that is too large", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  expect(await post(page, app.origin, Buffer.alloc(5 * MB + 1))).toEqual({
+    status: 413,
+    text: '{"problem":"too-large"}',
+  });
+
+  // This one doesn't say how long it is, and would never end.
+  const cookies = await page.context().cookies(app.origin + BASE_PATH);
+  const status = await new Promise((resolve, reject) => {
+    const endless = request(`${app.origin}${RESUME}/upload`, {
+      method: "POST",
+      headers: {
+        origin: app.origin,
+        cookie: cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
+      },
+    });
+    const send = () => {
+      while (!endless.destroyed && endless.write(Buffer.alloc(64 * 1024)));
+    };
+    endless.on("drain", send);
+    endless.on("response", (response) => {
+      resolve(response.statusCode);
+      endless.destroy();
+    });
+    endless.on("error", reject);
+    send();
+  });
+  expect(status).toBe(413);
+
+  // Neither of them holds up the next one.
+  expect((await post(page, app.origin)).status).toBe(200);
+});
+
+test("a connection lost during an upload doesn't hold up the next one", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  const [cookie] = await page.context().cookies(app.origin + BASE_PATH);
+  await new Promise<void>((resolve) => {
+    const cutOff = request(`${app.origin}${RESUME}/upload`, {
+      method: "POST",
+      headers: {
+        origin: app.origin,
+        cookie: `${cookie!.name}=${cookie!.value}`,
+        "content-length": 1000,
+      },
+    });
+    cutOff.on("error", () => {});
+    cutOff.on("close", resolve);
+    cutOff.write("%PDF-");
+    // Waits until the app is reading it, when others are refused. These aren't
+    // PDFs, so that one which gets in first saves nothing.
+    const other = Buffer.from("not a PDF");
+    void expect
+      .poll(async () => (await post(page, app.origin, other)).status)
+      .toBe(409)
+      .finally(() => cutOff.destroy());
+  });
+
+  await expect
+    .poll(async () => (await post(page, app.origin)).text.trim())
+    .toBe("{}");
+});
+
+test("only its owner can open a Resume", async ({ page, app, browser }) => {
+  await signIn(page, app, "jo@example.com");
+  await upload(page, fixture("clean-resume"));
+  const url = await pdfUrlOn(page);
+  await expectResume(page, "jo@example.com");
+
+  const own = await page.request.get(url);
+  expect(own.status()).toBe(200);
+  expect(await own.body()).toEqual(readFileSync(fixture("clean-resume")));
+  expect(own.headers()).toMatchObject({
+    "content-type": "application/pdf",
+    "content-disposition": 'attachment; filename="resume.pdf"',
+    "cache-control": "private, no-store",
+    "content-security-policy":
+      "default-src 'none'; frame-ancestors 'none'; sandbox",
+    "cross-origin-resource-policy": "same-origin",
+    "x-content-type-options": "nosniff",
+  });
+
+  const other = await newUser(browser, app, "sam@example.com");
+  await expectUploadPage(other);
+  await upload(other, fixture("ten-pages"));
+  await expectResume(other, "Page 1");
+  await expect(other.getByRole("tabpanel")).not.toContainText("Jo Sample");
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(app.origin + RESUME);
+  await expect(visitor).toHaveURL(`${app.origin}${BASE_PATH}/sign-in`);
+
+  const answer = async (who: Page, address: string) => {
+    const response = await who.request.get(address);
+    // The time of the answer is the only difference allowed.
+    const headers = { ...response.headers(), date: "" };
+    return { status: response.status(), headers, body: await response.text() };
+  };
+  const madeUp = `${app.origin}${RESUME}/00000000-0000-4000-8000-000000000000/pdf`;
+  const missing = await answer(other, madeUp);
+  expect(missing).toMatchObject({ status: 404, body: "Not found" });
+  expect(await answer(other, url)).toEqual(missing);
+  expect(await answer(visitor, url)).toEqual(missing);
+  expect(await answer(visitor, madeUp)).toEqual(missing);
+});
+
+test("a second upload is refused and explained, and the first is kept", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  const stale = await page.context().newPage();
+  await stale.goto(app.origin + RESUME);
+  await upload(page, fixture("clean-resume"));
+  await expectResume(page, "Jo Sample");
+
+  await upload(stale, fixture("ten-pages"));
+  await expect(stale.getByText("You already have a Resume here")).toBeVisible();
+  await stale.getByRole("link", { name: "See your Resume" }).click();
+  await expectResume(stale, "Jo Sample");
+});
+
+test("of several uploads at once, one is kept", async ({ page, app }) => {
+  await signIn(page, app, "jo@example.com");
+
+  const answers = await Promise.all(
+    Array.from({ length: 4 }, () => post(page, app.origin)),
+  );
+
+  expect(answers.map(({ text }) => text.trim())).toContain("{}");
+  expect(answers.filter(({ text }) => text.trim() === "{}")).toHaveLength(1);
+  expect(await savedDirectories(app)).toHaveLength(1);
+});
+
+test("an upload is finished even if the User leaves", async ({ page, app }) => {
+  await signIn(page, app, "jo@example.com");
+  await page.getByLabel("Your resume as a PDF").setInputFiles(fixture("clean-resume"));
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/upload")),
+    page.getByRole("button", { name: "Upload and analyse" }).click(),
+  ]);
+  await page.goto("about:blank");
+
+  await expect(async () => {
+    await page.goto(app.origin + RESUME);
+    await expect(
+      page.getByRole("heading", { name: "Your Resume", exact: true }),
+    ).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expectResume(page, "Jo Sample");
+});
+
+test("an upload needs a signed-in User and this site", async ({
+  page,
+  app,
+}) => {
+  expect(await post(page, app.origin)).toEqual({
+    status: 401,
+    text: '{"problem":"signed-out"}',
+  });
+
+  await signIn(page, app, "jo@example.com");
+  const forged: Record<string, string>[] = [
+    {},
+    { origin: "https://attacker.example.com" },
+  ];
+  for (const headers of forged) {
+    expect((await post(page, app.origin, undefined, headers)).status).toBe(500);
+  }
+  expect(await savedDirectories(app)).toEqual([]);
+});
+
+test.describe("with a limit of two uploads in 30 minutes", () => {
+  test.use({
+    settings: { UPLOADS_PER_USER: "2", UPLOADS_WINDOW_MINUTES: "30" },
+  });
+
+  test("each User has their own limit, and it frees up", async ({
+    page,
+    app,
+    browser,
+  }) => {
+    await signIn(page, app, "jo@example.com");
+    for (let count = 0; count < 2; count++) {
+      await upload(page, fixture("damaged"));
+      await expect(page.getByText("This PDF is damaged")).toBeVisible();
+    }
+    await upload(page, fixture("clean-resume"));
+    await expect(page.getByText("You’ve uploaded too many files")).toBeVisible();
+
+    const other = await newUser(browser, app, "sam@example.com");
+    await upload(other, fixture("clean-resume"));
+    await expectResume(other, "Jo Sample");
+
+    await app.advanceClock(31 * 60_000);
+    await upload(page, fixture("clean-resume"));
+    await expectResume(page, "Jo Sample");
+  });
+});
+
+test("a PDF that crashes or stalls the parser harms nothing else", async ({
+  page,
+  app,
+  browser,
+}) => {
+  // The time limit is really 30 seconds, and there is no way to shorten it.
+  test.setTimeout(90_000);
+  await signIn(page, app, "jo@example.com");
+  const second = await newUser(browser, app, "sam@example.com");
+  const third = await newUser(browser, app, "kim@example.com");
+
+  await upload(page, {
+    name: "secret-name.pdf",
+    mimeType: "application/pdf",
+    buffer: readFileSync(fixture("crashes-parser")),
+  });
+  await expect(
+    page.getByText("Something in this PDF stopped us from reading it"),
+  ).toBeVisible({ timeout: 25_000 });
+
+  const started = Date.now();
+  await upload(page, fixture("stalls-parser"));
+  await upload(second, fixture("stalls-parser"));
+  for (const waiting of [page, second]) {
+    await expect(waiting.getByRole("status")).toContainText(
+      "Step 2 of 2: analysing your Resume",
+    );
+  }
+
+  // As many are running as may, so the next one is told to wait.
+  await upload(third, fixture("clean-resume"));
+  await expect(
+    third.getByText("We’re analysing other people’s resumes"),
+  ).toBeVisible();
+  expect(await post(page, app.origin)).toEqual({
+    status: 409,
+    text: '{"problem":"already-uploading"}',
+  });
+  await third.goto(`${app.origin}${BASE_PATH}/sample`);
+  await expect(
+    third.getByRole("heading", { name: "Sample Analysis" }),
+  ).toBeVisible();
+
+  for (const waiting of [page, second]) {
+    await expect(
+      waiting.getByText("Reading this PDF took more than 30 seconds"),
+    ).toBeVisible({ timeout: 40_000 });
+  }
+  expect(Date.now() - started).toBeGreaterThan(29_000);
+  expect(await savedDirectories(app)).toEqual([]);
+
+  // Both places are free again, so what held them has gone.
+  await Promise.all(
+    [page, second].map(async (free) => {
+      await upload(free, fixture("clean-resume"));
+      await expectResume(free, "Jo Sample");
+    }),
+  );
+  expect(app.logs()).toContain("An analysis was stopped after 30 seconds.");
+  expect(app.logs()).toContain("An analysis gave no usable result.");
+  for (const secret of ["secret-name", "stalls-parser", "Jo Sample", "jo@"]) {
+    expect(app.logs()).not.toContain(secret);
+  }
+});
+
+test("the upload and results pages fit a small phone", async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const contentWidth = () =>
+    page.evaluate(() => document.documentElement.scrollWidth);
+  await signIn(page, app, "jo.with.a.long.address@example.com");
+  await expectUploadPage(page);
+  expect(await contentWidth()).toBeLessThanOrEqual(320);
+
+  await upload(page, fixture("clean-resume"));
+  await expectResume(page, "Jo Sample");
+  expect(await contentWidth()).toBeLessThanOrEqual(320);
+});
+
+test.describe("error page", () => {
+  /** Collects anything the content security policy blocks. */
+  function blockedOn(page: Page) {
+    const blocked: string[] = [];
+    page.on("console", (message) => {
+      if (/Content Security Policy/.test(message.text())) {
+        blocked.push(message.text());
+      }
+    });
+    return blocked;
+  }
+
+  const expectErrorPage = async (page: Page) => {
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Something went wrong" }),
+    ).toBeVisible();
+    // The app's own style, which the policy would block if it were inline.
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCSS(
+      "background-color",
+      "rgb(11, 92, 74)",
+    );
+  };
+
+  test("replaces a page that fails, and the log doesn't quote the Resume", async ({
+    page,
+    app,
+  }) => {
+    await signIn(page, app, "jo@example.com");
+    await upload(page, fixture("clean-resume"));
+    await expectResume(page, "Jo Sample");
+    const [id = ""] = await savedDirectories(app);
+    const file = path.join(app.dataDir, "resumes", id, "analysis.json");
+    expect(existsSync(file)).toBe(true);
+    const analysis = readFileSync(file);
+    await writeFile(file, "Jo Sample");
+    const blocked = blockedOn(page);
+
+    expect((await page.goto(app.origin + RESUME))?.status()).toBe(500);
+    await expectErrorPage(page);
+    await expect(page).toHaveTitle("Something went wrong | Resume Analyzer");
+    await expect(page.getByRole("banner")).toContainText("jo@example.com");
+    expect(app.logs()).toContain("A stored Analysis is damaged.");
+    expect(app.logs()).not.toContain("Jo Sample");
+    expect(blocked).toEqual([]);
+
+    await writeFile(file, analysis);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expectResume(page, "Jo Sample");
+  });
+
+  test("still appears when every page fails", async ({ page, app }) => {
+    await signIn(page, app, "jo@example.com");
+    const db = new DatabaseSync(path.join(app.dataDir, "resume-analyzer.db"));
+    db.exec("ALTER TABLE session RENAME TO missing");
+    const blocked = blockedOn(page);
+
+    expect((await page.goto(app.origin + BASE_PATH))?.status()).toBe(500);
+    await expectErrorPage(page);
+    expect(blocked).toEqual([]);
+
+    db.exec("ALTER TABLE missing RENAME TO session");
+    db.close();
+    await page.getByRole("link", { name: "Go to the home page" }).click();
+    await expect(
+      page.getByRole("heading", { name: "See what a machine" }),
+    ).toBeVisible();
+  });
+});

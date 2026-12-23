@@ -1,8 +1,8 @@
-import { findProblems } from "./findings";
-import { readPdf } from "./read-pdf";
-import type { AnalysisResult } from "./types";
+import { findProblems } from "./findings.ts";
+import { readPdf } from "./read-pdf.ts";
+import type { AnalysisResult } from "./types.ts";
 
-export type * from "./types";
+export type * from "./types.ts";
 
 /**
  * Increase this whenever a change to the rules, or to PDF.js, can change an

@@ -12,12 +12,16 @@ export type Email = { to: string; subject: string; text: string };
 export type RunningApp = {
   /** Scheme, host and port, without the base path. */
   origin: string;
+  /** Where the app keeps its data. */
+  dataDir: string;
   /** Everything the app has written to its log so far. */
   logs: () => string;
   /** The emails the app has sent to an address, oldest first. */
   emailsTo: (address: string) => Promise<Email[]>;
   /** Moves the app's clock forward. The browser's clock stays as it is. */
   advanceClock: (milliseconds: number) => Promise<void>;
+  /** Stops the app at once, as a power cut would, and keeps its data. */
+  crash: () => Promise<void>;
   stop: () => Promise<void>;
 };
 
@@ -74,6 +78,7 @@ export async function startApp(
 
       return {
         origin: `http://localhost:${port}`,
+        dataDir: env.DATA_DIR ?? path.join(directory, "data"),
         logs: () => output,
         emailsTo: async (address) => {
           const inbox = path.join(supportDir, "inbox");
@@ -94,6 +99,7 @@ export async function startApp(
             String(clockOffset),
           );
         },
+        crash: () => kill(child),
         stop: async () => {
           await kill(child);
           await removeData();

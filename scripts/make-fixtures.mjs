@@ -2,6 +2,7 @@
 // person, employer and address in them is made up. The PDFs are committed, so
 // run this only after changing it: `npm run fixtures`.
 import { mkdirSync, writeFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
 import PDFDocument from "pdfkit";
 
 const INK = "#16211f";
@@ -98,6 +99,90 @@ const pages = (count) => (doc) => {
   }
 };
 
+/** Writes a PDF from its raw objects, numbered from 1. The first page is 3. */
+function rawPdf(contents, resources, ...others) {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F 4 0 R >> ${resources} >> >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    contents,
+    ...others,
+  ];
+  const pages = objects.flatMap((object, index) =>
+    object.startsWith("<< /Type /Page /") ? [`${index + 1} 0 R`] : [],
+  );
+  objects[1] = `<< /Type /Pages /Kids [${pages.join(" ")}] /Count ${pages.length} >>`;
+  let file = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = file.length;
+    file += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return `${String(offset).padStart(10, "0")} 00000 n \n`;
+  });
+  const size = objects.length + 1;
+  file += `xref\n0 ${size}\n0000000000 65535 f \n${offsets.join("")}`;
+  file += `trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${file.lastIndexOf("xref\n")}\n%%EOF\n`;
+  return Buffer.from(file, "latin1");
+}
+
+/** A stream compressed `times` over. */
+function compressed(data, times = 1, dictionary = "") {
+  let bytes = Buffer.from(data);
+  for (let time = 0; time < times; time++) {
+    bytes = deflateSync(bytes, { level: 9 });
+  }
+  const filters = "/FlateDecode ".repeat(times);
+  return `<< ${dictionary} /Filter [${filters}] /Length ${bytes.length} >>\nstream\n${bytes.toString("latin1")}\nendstream`;
+}
+
+/** A few kilobytes that unpack to 700 MB, more memory than an analysis gets. */
+const crashesParser = () =>
+  rawPdf(
+    compressed(
+      Buffer.concat([
+        Buffer.from("BT /F 12 Tf (jo@example.com) Tj ET\n"),
+        Buffer.alloc(700_000_000, " "),
+      ]),
+      2,
+    ),
+    "",
+  );
+
+/**
+ * Its second page unpacks to 300 MB. With Node.js 24, PDF.js can't get that much
+ * in an analysis, but carries on and leaves out the page's text.
+ */
+function losesSecondPage() {
+  const text = "BT /F 12 Tf (jo@example.com) Tj ET\n";
+  return rawPdf(
+    compressed("BT /F 12 Tf (Jo Sample) Tj ET\n"),
+    "",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F 4 0 R >> >> >>",
+    compressed(
+      Buffer.concat([Buffer.from(text), Buffer.alloc(300_000_000, " ")]),
+      2,
+    ),
+  );
+}
+
+/** Drawings that each draw the next one 10 times, 12 deep, which would take years. */
+function stallsParser() {
+  const depth = 12;
+  const first = 6;
+  const drawings = Array.from({ length: depth }, (_, level) => {
+    const isLast = level === depth - 1;
+    const next = isLast ? "" : `/XObject << /X ${first + level + 1} 0 R >>`;
+    return compressed(
+      isLast
+        ? `BT /F 12 Tf (.) Tj ${"() Tj ".repeat(20_000)} ET\n`
+        : "/X Do\n".repeat(10),
+      1,
+      `/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> ${next} >>`,
+    );
+  });
+  return rawPdf(compressed("/X Do\n"), `/XObject << /X ${first} 0 R >>`, ...drawings);
+}
+
 const clean = await pdf(written);
 const fixtures = {
   "public/fixtures/sample-resume.pdf": await pdf(linked),
@@ -124,6 +209,9 @@ const fixtures = {
     pdfVersion: "1.7",
   }),
   "tests/fixtures/damaged.pdf": clean.subarray(0, 400),
+  "tests/fixtures/crashes-parser.pdf": crashesParser(),
+  "tests/fixtures/loses-second-page.pdf": losesSecondPage(),
+  "tests/fixtures/stalls-parser.pdf": stallsParser(),
   "tests/fixtures/not-a-pdf.pdf": Buffer.from(
     "Jo Sample\njo@example.com\nThis is a text file with the wrong name.\n",
   ),

@@ -102,10 +102,11 @@ async function cookieOnly(): Promise<Headers> {
 }
 
 /**
- * Stops another site from acting as a visitor. Next.js compares Origin with the
+ * Stops another site from acting as a visitor. Everything that changes something
+ * for whoever is signed in must call this first. Next.js compares Origin with the
  * Host header, but lets a request with no Origin through.
  */
-async function requireOwnOrigin(): Promise<void> {
+export async function requireOwnOrigin(): Promise<void> {
   if ((await headers()).get("origin") !== settings().publicOrigin) {
     throw new Error(
       "A request was refused because its Origin header isn't PUBLIC_ORIGIN.",

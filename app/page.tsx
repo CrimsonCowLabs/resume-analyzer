@@ -12,10 +12,14 @@ export default function LandingPage() {
           out the other side, what went wrong and how to fix it.
         </p>
         <p>
+          <Link href="/resume">Upload your resume</Link>
+        </p>
+        <p>
           <Link href="/sample">See a Sample Analysis</Link>
         </p>
         <p className={styles.status}>
-          Uploads aren&rsquo;t open yet. We&rsquo;re still building this.
+          Uploading needs an account. We&rsquo;re still building some parts, so
+          you can&rsquo;t replace or delete your upload yet.
         </p>
       </section>
 

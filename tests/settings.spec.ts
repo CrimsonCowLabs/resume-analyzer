@@ -48,6 +48,7 @@ for (const [name, value] of [
   ["PUBLIC_ORIGIN", "example.com"],
   ["SIGNUPS_OPEN", "yes"],
   ["LINKS_PER_EMAIL", "0"],
+  ["UPLOADS_PER_USER", "0"],
   ["TRUSTED_PROXIES", "proxy.example.com"],
   ["TRUSTED_PROXIES", "192.0.2.0/33"],
 ] as const) {

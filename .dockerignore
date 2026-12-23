@@ -3,6 +3,7 @@
 *
 !accounts
 !analysis
+!analysis-runner
 !app
 !public
 !scripts/copy-assets.mjs
@@ -12,6 +13,7 @@
 !package.json
 !package-lock.json
 !proxy.ts
+!resumes
 !server
 !tsconfig.json
 public/pdfjs

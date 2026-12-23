@@ -45,7 +45,7 @@ test("a visitor signs up by magic link", async ({ page, app }) => {
 
   await openLink(page, await linkSentTo(app, "jo@example.com"));
 
-  await expect(page).toHaveURL(app.origin + BASE_PATH);
+  await expect(page).toHaveURL(`${app.origin}${BASE_PATH}/resume`);
   await expectSignedIn(page, "jo@example.com");
 });
 

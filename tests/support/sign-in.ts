@@ -2,15 +2,18 @@ import { expect, type Page } from "@playwright/test";
 import type { RunningApp } from "./start-app";
 import { BASE_PATH } from "./test";
 
+/** What signing in needs to know about an app. */
+type AppWithInbox = Pick<RunningApp, "origin" | "emailsTo">;
+
 /** Asks for a magic link on the sign-in page. */
-export async function requestLink(page: Page, app: RunningApp, email: string) {
+export async function requestLink(page: Page, app: AppWithInbox, email: string) {
   await page.goto(`${app.origin}${BASE_PATH}/sign-in`);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
 }
 
 /** Waits for the `count`th email to an address and returns the link in it. */
-export async function linkSentTo(app: RunningApp, email: string, count = 1) {
+export async function linkSentTo(app: AppWithInbox, email: string, count = 1) {
   await expect
     .poll(async () => (await app.emailsTo(email)).length)
     .toBe(count);
@@ -29,7 +32,7 @@ export async function openLink(page: Page, link: string) {
 }
 
 /** Signs in by magic link, signing up first if the address is new. */
-export async function signIn(page: Page, app: RunningApp, email: string) {
+export async function signIn(page: Page, app: AppWithInbox, email: string) {
   const earlier = (await app.emailsTo(email)).length;
   await requestLink(page, app, email);
   await openLink(page, await linkSentTo(app, email, earlier + 1));

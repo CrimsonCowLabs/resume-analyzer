@@ -16,6 +16,8 @@ export type Settings = {
   linksPerEmail: number;
   linksPerClient: number;
   linksWindowMinutes: number;
+  uploadsPerUser: number;
+  uploadsWindowMinutes: number;
   /** The proxies whose word is taken for a client's address. */
   trustedProxies: BlockList;
   clientAddressHeader: string;
@@ -114,6 +116,8 @@ function read(env: NodeJS.ProcessEnv): Settings {
     linksPerEmail: wholeNumber("LINKS_PER_EMAIL", 5),
     linksPerClient: wholeNumber("LINKS_PER_CLIENT", 20),
     linksWindowMinutes: wholeNumber("LINKS_WINDOW_MINUTES", 60),
+    uploadsPerUser: wholeNumber("UPLOADS_PER_USER", 10),
+    uploadsWindowMinutes: wholeNumber("UPLOADS_WINDOW_MINUTES", 60),
     trustedProxies,
     clientAddressHeader,
   };

@@ -40,6 +40,12 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
+// Next.js holds up to 10 MB of a request's body in memory for each path matched
+// here, so uploads are left out and limit themselves. A Resume's PDF is left out
+// because it sets a stricter policy of its own.
 export const config = {
-  matcher: ["/", "/((?!_next/static/|health$).*)"],
+  matcher: [
+    "/",
+    "/((?!_next/static/|health$|resume/upload$|resume/[^/]+/pdf$).*)",
+  ],
 };

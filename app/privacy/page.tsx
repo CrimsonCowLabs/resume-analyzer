@@ -18,10 +18,10 @@ export default function PrivacyPage() {
           rest of the website it is part of.
         </p>
         <p className={styles.notice}>
-          Uploads aren&rsquo;t open yet. You can&rsquo;t add a passkey or
-          delete your account yet either, and the 90-day cleanup isn&rsquo;t
-          running. We&rsquo;re still building these. This page describes how
-          they will work.
+          You can&rsquo;t replace or delete your Resume, add a passkey or
+          delete your account yet, and the 90-day cleanup isn&rsquo;t running.
+          We&rsquo;re still building these. This page describes how they will
+          work.
         </p>
       </div>
 
@@ -53,7 +53,8 @@ export default function PrivacyPage() {
         </ul>
         <p>
           Your Resume is uploaded to us, then stored and analysed on our server.
-          That is how you can come back to it from any device.
+          That is how you can come back to it from any device. We don&rsquo;t
+          keep a PDF that we couldn&rsquo;t analyse.
         </p>
         <p>
           Signing in sets one cookie, which keeps you signed in for up to 30
@@ -61,9 +62,10 @@ export default function PrivacyPage() {
         </p>
         <p>
           To prevent abuse, we count requests for sign-in links by email address
-          and by internet (IP) address. We store a scrambled code for each, not
-          the address itself. A code normally counts for an hour and is deleted
-          the next time anyone asks for a link.
+          and by internet (IP) address, and we count uploads by account. We
+          store a scrambled code for each, not the address or account itself. A
+          code normally counts for an hour and is deleted the next time anyone
+          asks for a link or uploads a PDF.
         </p>
         <p>
           If something goes wrong, our server&rsquo;s logs can include your IP

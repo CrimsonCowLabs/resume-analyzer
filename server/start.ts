@@ -1,4 +1,5 @@
 import { migrateAccountTables } from "../accounts/auth";
+import { cleanUpResumes } from "../resumes";
 import { recordPeerAddresses } from "./client-address";
 import { installAdjustableClock } from "./clock";
 import { migrateAppTables } from "./database";
@@ -12,6 +13,7 @@ export async function start() {
     recordPeerAddresses();
     await migrateAccountTables();
     migrateAppTables();
+    await cleanUpResumes();
   } catch (error) {
     console.error(error instanceof SettingsError ? error.message : error);
     process.exit(1);

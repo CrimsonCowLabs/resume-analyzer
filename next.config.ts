@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfjs-dist"],
   outputFileTracingIncludes: {
     "/**": ["node_modules/pdfjs-dist/cmaps/**"],
+    // Run as they are, in a process of their own.
+    "/resume/upload": [
+      "analysis/**",
+      "analysis-runner/child.ts",
+      "analysis-runner/stop-when-out-of-memory.ts",
+    ],
   },
   poweredByHeader: false,
   // Stop `next dev` from writing its own instructions into AGENTS.md.

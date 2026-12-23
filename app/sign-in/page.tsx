@@ -8,7 +8,7 @@ import styles from "./sign-in.module.css";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage() {
-  if (await currentUser()) redirect("/");
+  if (await currentUser()) redirect("/resume");
   const open = signupsOpen();
 
   return (

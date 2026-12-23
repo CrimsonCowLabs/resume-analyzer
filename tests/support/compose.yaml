@@ -1,0 +1,7 @@
+# Added to the main compose.yaml by scripts/test-image.sh. The app refuses this
+# setting unless PUBLIC_ORIGIN is on localhost.
+services:
+  app:
+    environment:
+      SIGNUPS_OPEN: "true"
+      TEST_SUPPORT_DIR: /tmp/test-support

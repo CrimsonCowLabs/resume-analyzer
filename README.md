@@ -4,7 +4,7 @@ Upload your resume PDF and see it the way an applicant tracking system (ATS) doe
 
 A resume that looks good on screen can come out scrambled once an ATS extracts its text. This project aims to show you what your PDF looks like after you upload it.
 
-**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`; you can sign in, but you can't upload your own yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
+**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. You can't replace or delete it yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
 
 The app is served under the path `/resumeanalyzer`, in development as well as in production.
 
@@ -32,6 +32,8 @@ docker compose up --build
 | `LINKS_PER_EMAIL`       | `5`                | Magic links that can be requested for one email address        |
 | `LINKS_PER_CLIENT`      | `20`               | Magic links that can be requested by one client address        |
 | `LINKS_WINDOW_MINUTES`  | `60`               | Period those two limits cover                                  |
+| `UPLOADS_PER_USER`      | `10`               | PDFs one User can upload, counting those that are rejected     |
+| `UPLOADS_WINDOW_MINUTES` | `60`              | Period that limit covers                                       |
 | `TRUSTED_PROXIES`       | none               | Reverse proxies allowed to say who the client is               |
 | `CLIENT_ADDRESS_HEADER` | `CF-Connecting-IP` | Header in which they say it                                    |
 | `LISTEN_ADDRESS`        | `127.0.0.1`        | Address on the host to listen on                               |
@@ -47,6 +49,10 @@ docker compose pull && docker compose up --detach --no-build
 ```
 
 Data lives in the container's `/data` directory, on a Docker volume that survives restarts and upgrades. `docker compose down --volumes` deletes it. The app creates and upgrades its database there each time it starts.
+
+Resumes and their Analyses are in `/data/resumes`, apart from the database. Leave that directory out of any backup, so that deleting a Resume really removes it (ADR-0001). After a restore without it, the app forgets those Resumes as it starts, and Users can upload again.
+
+Each upload is analysed in a process of its own that can use about 512 MB of memory, and at most two run at once. Allow about 1 GB for them on top of what the app itself uses. The limit itself is 1 GB each, because Node.js 24 sets aside 512 MB for compiled code and leaves nearly all of it unused.
 
 `/resumeanalyzer/health` answers `ok` with status 200 while the app is up.
 
@@ -91,12 +97,16 @@ In development you need no settings. Signups are closed as usual, so open them w
 | `npm test`           | Builds the app, then runs every test against it, except those that need containers  |
 | `npm run test:only`  | Runs tests against the last build, such as `npm run test:only -- tests/health.spec.ts` |
 | `npm run fixtures`   | Redraws the synthetic PDFs, after a change to `scripts/make-fixtures.mjs`           |
-| `npm run test:image` | Builds the Docker image and runs the tests tagged `@image` against its container    |
+| `npm run test:image` | Builds the Docker image and runs the tests tagged `@image` against its container, then an upload in a copy with the test support below |
 | `npm run test:notifier-image` | Builds the outage notifier's image, then tests it and the example proxy configuration in containers. Needs Linux |
 
 The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows it. When a change there, or a new version of PDF.js, can change an Analysis, increase `RULES_VERSION`.
 
 Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them into `public/fixtures/` for the Sample Analysis and `tests/fixtures/` for the tests.
+
+`analysis-runner/` analyses uploads in a separate process that is stopped if it takes 30 seconds or too much memory. That process gets no settings and can't read `DATA_DIR`. It runs `analysis/` and `analysis-runner/child.ts` as they are, without a build, so their imports need full file names, such as `./types.ts`. `resumes/` stores each User's Resume and its Analysis.
+
+`tests/fixtures/crashes-parser.pdf` and `stalls-parser.pdf` really crash and stall PDF.js, so be careful where you open them.
 
 The privacy page, `app/privacy/page.tsx`, says what the app stores, who could see it and how it is removed. Update it in the same change as anything that makes it untrue.
 
