@@ -84,6 +84,35 @@ test.describe("Sample Analysis", { tag: "@image" }, () => {
     await expect(page.getByTestId("highlight")).toHaveCount(0);
   });
 
+  test("shows contact details in the Parsed Profile", async ({ page }) => {
+    // Fits the smallest phones too.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(SAMPLE);
+    await page.getByRole("tab", { name: "Parsed Profile" }).click();
+
+    const panel = page.getByRole("tabpanel", { name: "Parsed Profile" });
+    await expect(
+      panel.getByRole("heading", { name: "Contact details" }),
+    ).toBeVisible();
+    await expect(panel.getByRole("term")).toHaveText([
+      "Name",
+      "Email",
+      "Phone",
+      "Location",
+      "Links",
+    ]);
+    await expect(panel.getByRole("definition")).toHaveText([
+      "Found Jo Sample",
+      "Missing",
+      "Found (555) 010-0199",
+      "Found Springfield, Illinois",
+      "Missing",
+    ]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  });
+
   test("copies the Extracted Text", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(SAMPLE);
@@ -126,6 +155,13 @@ test.describe("Sample Analysis", { tag: "@image" }, () => {
     await expect(text).toBeFocused();
     await expect(
       page.getByRole("tabpanel", { name: "Extracted Text" }),
+    ).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      page.getByRole("tab", { name: "Parsed Profile" }),
+    ).toBeFocused();
+    await expect(
+      page.getByRole("tabpanel", { name: "Parsed Profile" }),
     ).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(findings).toBeFocused();

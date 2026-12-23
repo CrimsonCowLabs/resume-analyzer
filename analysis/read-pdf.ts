@@ -13,7 +13,22 @@ import type { PageSize, Region, Rejection } from "./types.ts";
 export type ParsedPdf = {
   /** All text in the PDF's internal order, one page after another. */
   text: string;
+  /** Where each part of the text is drawn, in the same order. */
+  runs: TextRun[];
   pages: PdfPage[];
+};
+
+/** A piece of text drawn in one go, often a whole line. */
+export type TextRun = {
+  /** Where it starts and ends in the text of the PDF. */
+  start: number;
+  end: number;
+  /** Counted from 1. */
+  page: number;
+  region: Region;
+  fontSize: number;
+  /** Whether the PDF marks it as outside the content, like a page header. */
+  isArtifact: boolean;
 };
 
 export type PdfPage = PageSize & { links: PdfLink[] };
@@ -66,7 +81,7 @@ export async function readPdf(
   return {
     ok: true,
     parsed: {
-      text: rawPages.map(toText).join("\n"),
+      ...toText(rawPages),
       pages: rawPages.map(({ viewport, annotations }) => ({
         width: viewport.width,
         height: viewport.height,
@@ -87,32 +102,84 @@ async function readPage(page: PDFPageProxy) {
   const annotations: { url?: string; rect: number[] }[] =
     await page.getAnnotations();
   // Text is left exactly as stored, joined letters such as "ﬁ" included.
-  const { items } = await page.getTextContent({ disableNormalization: true });
+  const { items } = await page.getTextContent({
+    disableNormalization: true,
+    // Adds markers between the pieces of text, and leaves those as they were.
+    includeMarkedContent: true,
+  });
   return { viewport: page.getViewport({ scale: 1 }), items, annotations };
 }
 
-function toText({ items }: RawPage): string {
-  return items
-    .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : "") : ""))
-    .join("");
+function toText(rawPages: RawPage[]): Pick<ParsedPdf, "text" | "runs"> {
+  let text = "";
+  const runs: TextRun[] = [];
+  for (const [index, { items, viewport }] of rawPages.entries()) {
+    if (index > 0) text += "\n";
+    const marks: (string | null)[] = [];
+    for (const item of items) {
+      if (!("str" in item)) {
+        if (item.type === "endMarkedContent") marks.pop();
+        // PDF.js gives a tag, but its types leave it out.
+        else marks.push((item as { tag?: string | null }).tag ?? null);
+        continue;
+      }
+      if (item.str.trim() !== "") {
+        runs.push({
+          start: text.length,
+          end: text.length + item.str.length,
+          page: index + 1,
+          region: toRegion(textCorners(item), viewport),
+          fontSize: item.height,
+          isArtifact: marks.includes("Artifact"),
+        });
+      }
+      text += item.str + (item.hasEOL ? "\n" : "");
+    }
+  }
+  return { text, runs };
+}
+
+type Point = [x: number, y: number];
+
+/** The corners of a box around some text, which may be at an angle. */
+function textCorners({
+  transform,
+  width,
+  height,
+}: {
+  transform: number[];
+  width: number;
+  height: number;
+}): Point[] {
+  const [a = 0, b = 0, c = 0, d = 0, x = 0, y = 0] = transform;
+  const along = Math.hypot(a, b) || 1;
+  const up = Math.hypot(c, d) || 1;
+  // Letters such as "g" reach about a fifth of their size below the line.
+  return [0, width].flatMap((right) =>
+    [-0.2 * height, 0.8 * height].map((rise): Point => [
+      x + (a / along) * right + (c / up) * rise,
+      y + (b / along) * right + (d / up) * rise,
+    ]),
+  );
 }
 
 function toLinks(
   annotations: RawPage["annotations"],
   viewport: PageViewport,
 ): PdfLink[] {
-  return annotations.flatMap(({ url, rect }) =>
-    url ? [{ url, region: toRegion(rect, viewport) }] : [],
-  );
+  return annotations.flatMap(({ url, rect }) => {
+    const [left = 0, bottom = 0, right = 0, top = 0] = rect;
+    const corners: Point[] = [
+      [left, bottom],
+      [right, top],
+    ];
+    return url ? [{ url, region: toRegion(corners, viewport) }] : [];
+  });
 }
 
-/** Converts a rectangle in the PDF's own coordinates. */
-function toRegion(rect: number[], viewport: PageViewport): Region {
-  const [left = 0, bottom = 0, right = 0, top = 0] = rect;
-  const corners = [
-    viewport.convertToViewportPoint(left, bottom),
-    viewport.convertToViewportPoint(right, top),
-  ];
+/** The smallest region that holds some points in the PDF's own coordinates. */
+function toRegion(points: Point[], viewport: PageViewport): Region {
+  const corners = points.map(([x, y]) => viewport.convertToViewportPoint(x, y));
   const across = corners.map(([x]) => clamp(x / viewport.width));
   const down = corners.map(([, y]) => clamp(y / viewport.height));
   const x = Math.min(...across);
@@ -125,4 +192,5 @@ function toRegion(rect: number[], viewport: PageViewport): Region {
   };
 }
 
-const clamp = (fraction: number) => Math.min(Math.max(fraction, 0), 1);
+/** Also turns what a broken PDF can give, which isn't a number, into 0. */
+const clamp = (fraction: number) => Math.min(Math.max(fraction || 0, 0), 1);

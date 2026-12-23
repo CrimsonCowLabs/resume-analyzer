@@ -1,38 +1,98 @@
-import type { ParsedPdf } from "./read-pdf.ts";
-import type { Finding, Location, Severity } from "./types.ts";
+import { EMAIL, phoneDigits, writtenContacts } from "./contact.ts";
+import { locate, occurrences, toLocation, union } from "./locate.ts";
+import type { ParsedPdf, TextRun } from "./read-pdf.ts";
+import type {
+  Finding,
+  Location,
+  ParsedProfile,
+  Severity,
+} from "./types.ts";
 
-type Rule = (pdf: ParsedPdf) => Finding[];
+/** Uses the Parsed Profile where it can, so that the two always agree. */
+type Rule = (pdf: ParsedPdf, profile: ParsedProfile) => Finding[];
 
-const rules: Rule[] = [noEmail];
+const rules: Rule[] = [
+  noName,
+  noEmail,
+  noPhone,
+  linkNotWrittenOut,
+  contactInMargin,
+];
 
 const rank: Record<Severity, number> = { critical: 0, warning: 1, note: 2 };
 
 /** Runs every rule and returns what they found, most severe first. */
-export function findProblems(pdf: ParsedPdf): Finding[] {
+export function findProblems(
+  pdf: ParsedPdf,
+  profile: ParsedProfile,
+): Finding[] {
   return rules
-    .flatMap((rule) => rule(pdf))
+    .flatMap((rule) => rule(pdf, profile))
     .sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
 
-// The lengths are limited so that a hostile PDF can't make matching slow.
-const EMAIL =
-  /[\p{L}\p{N}._%+'-]{1,64}@(?:[\p{L}\p{N}-]{1,63}\.){1,8}\p{L}{2,63}/u;
+function noName(pdf: ParsedPdf, { contact: { name } }: ParsedProfile): Finding[] {
+  if (name.status === "found") return [];
 
-function noEmail({ text, pages }: ParsedPdf): Finding[] {
-  if (EMAIL.test(text)) return [];
+  const finding = { type: "no-name", severity: "warning" } as const;
+  if (name.status === "uncertain") {
+    return [
+      {
+        ...finding,
+        title: "Name may not be recognised",
+        evidence: `The Extracted Text has “${name.value}”. ${name.reason}`,
+        likelyCause:
+          "Parsers expect a first and last name as the first thing in the text. The way yours is written or placed makes it hard to recognise.",
+        fix: "Put your full name on a line of its own at the top of the first page, such as Jo Sample.",
+        location: locate(pdf, name.value),
+      },
+    ];
+  }
+  const first = pdf.runs[0];
+  return [
+    {
+      ...finding,
+      title: "No name found",
+      evidence: first
+        ? `The text starts with “${shorten(pdf.text.slice(first.start, first.end))}”, and nothing near it has the form of a person’s name.`
+        : "There is no text in which to look for a name.",
+      likelyCause:
+        "Your name is missing, is part of a picture, or comes after other text in the PDF’s internal order.",
+      fix: "Type your full name as ordinary text on a line of its own at the top of the first page, then export the PDF again.",
+      ...(first && { location: { page: first.page, region: first.region } }),
+    },
+  ];
+}
 
-  const finding = {
-    type: "no-email",
-    severity: "critical",
-    title: "No email address found",
-  } as const;
+function noEmail(
+  pdf: ParsedPdf,
+  { contact: { email } }: ParsedProfile,
+): Finding[] {
+  if (email.status === "found") return [];
 
-  const linked = findEmailLink(pages);
+  const finding = { type: "no-email", severity: "critical" } as const;
+  if (email.status === "uncertain") {
+    return [
+      {
+        ...finding,
+        title: "Email address may not be recognised",
+        evidence: `The Extracted Text has “${email.value}”. ${email.reason}`,
+        likelyCause:
+          "The address was typed or placed this way, or the PDF stores its letters with gaps or without a space after them. Parsers look for an unbroken address among your contact details.",
+        fix: "Type your own address near the top of the first page without any spaces in it, such as name@example.com, and leave a space or a new line on each side.",
+        location: locate(pdf, email.value),
+      },
+    ];
+  }
+
+  const title = "No email address found";
+  const linked = findLink(pdf, readMailto);
   if (linked) {
     return [
       {
         ...finding,
-        evidence: `A link on page ${linked.location.page} opens an email to ${linked.email}, but that address isn’t in the Extracted Text.`,
+        title,
+        evidence: `A link on page ${linked.location.page} opens an email to ${linked.target}, but that address isn’t in the Extracted Text.`,
         likelyCause:
           "The address is stored only in a link behind a word or an icon. Many parsers read the text on the page and skip where links go.",
         fix: "Write the address out in full where the link is, such as name@example.com. It can still be a link.",
@@ -43,26 +103,231 @@ function noEmail({ text, pages }: ParsedPdf): Finding[] {
   return [
     {
       ...finding,
+      title,
       evidence:
         "Nothing in the Extracted Text has the form of an email address, such as name@example.com.",
       likelyCause:
-        "The address is missing, is part of a picture, or is written in a way that parsers don’t recognise, such as with spaces in it.",
+        "The address is missing, is part of a picture, or is written in a way that parsers don’t recognise.",
       fix: "Type your full email address as ordinary text near the top of the first page, then export the PDF again.",
     },
   ];
 }
 
-function findEmailLink(pages: ParsedPdf["pages"]) {
+function noPhone(
+  pdf: ParsedPdf,
+  { contact: { phone } }: ParsedProfile,
+): Finding[] {
+  if (phone.status === "found") return [];
+
+  const finding = { type: "no-phone", severity: "warning" } as const;
+  if (phone.status === "uncertain") {
+    return [
+      {
+        ...finding,
+        title: "Phone number may not be recognised",
+        evidence: `The Extracted Text has “${phone.value}”. ${phone.reason}`,
+        likelyCause:
+          "The number is written or placed in a way that makes it hard to tell from other numbers.",
+        fix: "Write the number in full with its area code near your other contact details, such as (555) 010-0199, or with a country code if you apply abroad.",
+        location: locate(pdf, phone.value),
+      },
+    ];
+  }
+
+  const title = "No phone number found";
+  const linked = findLink(pdf, readTel);
+  if (linked) {
+    return [
+      {
+        ...finding,
+        title,
+        evidence: `A link on page ${linked.location.page} calls ${linked.target}, but that number isn’t in the Extracted Text.`,
+        likelyCause:
+          "The number is stored only in a link behind a word or an icon. Many parsers read the text on the page and skip where links go.",
+        fix: "Write the number out in full where the link is. It can still be a link.",
+        location: linked.location,
+      },
+    ];
+  }
+  return [
+    {
+      ...finding,
+      title,
+      evidence:
+        "Nothing in the Extracted Text has the form of a phone number, such as (555) 010-0199.",
+      likelyCause:
+        "The number is missing, is part of a picture, or is written in a way that parsers don’t recognise.",
+      fix: "If you want employers to be able to call you, type your number with its area code as ordinary text near the top of the first page.",
+    },
+  ];
+}
+
+/**
+ * Reports each address once. The Findings for a missing email address or phone
+ * number cover links to those.
+ */
+function linkNotWrittenOut(
+  { text, pages }: ParsedPdf,
+  { contact }: ParsedProfile,
+): Finding[] {
+  const written = writtenContacts(text);
+  const phones = new Set(written.phones.map(comparablePhone));
+  const isLinkWritten = linkFinder(written.withoutEmails);
+  const isWritten = (url: string) => {
+    const email = readMailto(url);
+    if (email) {
+      return (
+        contact.email.status !== "found" ||
+        written.emails.includes(email.toLowerCase())
+      );
+    }
+    const phone = readTel(url);
+    if (phone) {
+      return (
+        contact.phone.status !== "found" ||
+        phones.has(comparablePhone(phoneDigits(phone)))
+      );
+    }
+    return !/^https?:/i.test(url) || isLinkWritten(url);
+  };
+
+  const findings = new Map<string, Finding>();
   for (const [index, { links }] of pages.entries()) {
     for (const { url, region } of links) {
-      const email = /^mailto:/i.test(url) && EMAIL.exec(decode(url.slice(7)));
-      if (email) {
-        const location: Location = { page: index + 1, region };
-        return { email: email[0], location };
-      }
+      const key = simplifyLink(url);
+      if (findings.has(key) || isWritten(url)) continue;
+      findings.set(key, {
+        type: "link-not-written-out",
+        severity: "note",
+        title: "Link address is not written out",
+        evidence: `A link on page ${index + 1} goes to ${readMailto(url) ?? readTel(url) ?? url}, but that isn’t in the Extracted Text.`,
+        likelyCause:
+          "The link is behind a word, an icon or a shorter version of its address. Many parsers keep only the text you can see.",
+        fix: "If employers need this link, write its address out, such as example.com/portfolio. It can still be a link.",
+        location: { page: index + 1, region },
+      });
+    }
+  }
+  return [...findings.values()];
+}
+
+/** Leaves only what makes one web address differ from another. */
+const simplifyLink = (text: string) =>
+  decode(text)
+    .toLowerCase()
+    .replace(/https?:\/\/|www\.|(?<![a-z\d])[a-z]{2}\.(?=linkedin\.com)/g, "")
+    .replace(/[?&](?:utm_[a-z]+|trk)=[^&#\s]*/g, "")
+    .replace(/\/$/, "");
+
+/** Tells whether a link's address is in some text. */
+function linkFinder(text: string): (url: string) => boolean {
+  const simple = simplifyLink(text);
+  const joined = simple.replace(/\s+/g, "");
+  return (url) => {
+    const address = simplifyLink(url);
+    let at = simple.indexOf(address);
+    // A long address can continue on the next line.
+    if (at < 0) return joined.includes(address);
+    for (; at >= 0; at = simple.indexOf(address, at + address.length)) {
+      // It could be the start of another, such as example.com/jo-sample.
+      const next = simple.slice(at + address.length, at + address.length + 2);
+      if (!/^[\p{L}\p{N}_-]/u.test(next)) return true;
+    }
+    return false;
+  };
+}
+
+/** Leaves out a country code, or the 0 that it replaces, which are optional. */
+const comparablePhone = (digits: string) => digits.slice(-9);
+
+// Half an inch. Ordinary resumes with narrow margins start their text here, and
+// text above it is where word processors put page headers.
+const MARGIN_POINTS = 36;
+
+/** How much of the page, from the top or bottom, a header or footer can take. */
+const HEADER_SHARE = 0.2;
+
+/** Reports each margin once, for the details that are nowhere else. */
+function contactInMargin(
+  pdf: ParsedPdf,
+  { contact }: ParsedProfile,
+): Finding[] {
+  const { name, email, phone, location, links } = contact;
+  const details = [name, email, phone, location, ...links].filter(
+    (field) => field.status !== "missing",
+  );
+  // Some programs mark a whole page like this, which then says nothing.
+  const hasContent = pdf.runs.some((run) => !run.isArtifact);
+
+  const margins = new Map<string, { place: string; values: string[]; location: Location }>();
+  for (const { value } of details) {
+    const drawn = occurrences(pdf, value);
+    const [first] = drawn;
+    if (!first) continue;
+    if (!drawn.every((runs) => runs.every((run) => isInMargin(pdf, run, hasContent)))) {
+      continue;
+    }
+    const { page, region } = toLocation(first);
+    const edge = region.y < 0.5 ? "top" : "bottom";
+    const place = `${edge} margin of page ${page}`;
+    const margin = margins.get(place);
+    margins.set(place, {
+      place,
+      values: [...(margin?.values ?? []), value],
+      location: {
+        page,
+        region: margin?.location.region
+          ? union([margin.location.region, region])
+          : region,
+      },
+    });
+  }
+
+  return [...margins.values()].map(({ place, values, location }) => ({
+    type: "contact-in-margin",
+    severity: "note",
+    title: "Contact details are in the page margin",
+    evidence: `${values.map((value) => `“${value}”`).join(", ")}: only in the ${place}.`,
+    likelyCause:
+      "They are in a page header or footer, or very close to the edge of the page. Some parsers skip those areas.",
+    fix: "Move your contact details into the main part of the first page, below the header. They can stay in the header too.",
+    location,
+  }));
+}
+
+function isInMargin(
+  { pages }: ParsedPdf,
+  { page, region, isArtifact }: TextRun,
+  hasContent: boolean,
+): boolean {
+  const height = pages[page - 1]?.height ?? 0;
+  const share =
+    isArtifact && hasContent ? HEADER_SHARE : MARGIN_POINTS / height;
+  return region.y + region.height <= share || region.y >= 1 - share;
+}
+
+/** The first link that `read` gets something from. */
+function findLink(
+  { pages }: ParsedPdf,
+  read: (url: string) => string | undefined,
+): { target: string; location: Location } | undefined {
+  for (const [index, { links }] of pages.entries()) {
+    for (const { url, region } of links) {
+      const target = read(url);
+      if (target) return { target, location: { page: index + 1, region } };
     }
   }
 }
+
+/** The address that a link opens an email to. */
+const readMailto = (url: string) =>
+  /^mailto:/i.test(url) ? EMAIL.exec(decode(url.slice(7)))?.[0] : undefined;
+
+/** The number that a link calls. */
+const readTel = (url: string) =>
+  /^tel:/i.test(url)
+    ? /^[+\d][\d\s().-]{4,30}/.exec(decode(url.slice(4)))?.[0]
+    : undefined;
 
 function decode(text: string): string {
   try {
@@ -71,3 +336,6 @@ function decode(text: string): string {
     return text;
   }
 }
+
+const shorten = (text: string) =>
+  text.length > 80 ? `${text.slice(0, 80)}…` : text;

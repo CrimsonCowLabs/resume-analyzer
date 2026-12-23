@@ -118,6 +118,70 @@
   overflow-wrap: anywhere;
 }
 
+.profile,
+.profile section {
+  display: grid;
+  gap: 1rem;
+}
+
+.profile h2 {
+  font-size: 1.375rem;
+}
+
+.fields {
+  padding-inline: 1.25rem;
+  background: var(--paper);
+}
+
+.fields > div {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 1rem;
+}
+
+.fields > div + div {
+  border-top: 1px solid var(--rule);
+}
+
+.fields dt {
+  font-weight: 700;
+}
+
+.fields dd {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+/* Every status is in words. The colours and borders only make it quick to scan. */
+.status {
+  justify-self: start;
+  padding: 0 0.5rem;
+  border: 2px solid var(--rule);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.status[data-status="uncertain"] {
+  border-color: var(--ink);
+  background: var(--highlight);
+}
+
+.status[data-status="missing"] {
+  border: 2px dashed var(--ink);
+}
+
+.value {
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  grid-column: 2;
+}
+
 .copy {
   display: flex;
   flex-wrap: wrap;

@@ -10,7 +10,13 @@ import type {
 // fails to compile, and a missing field makes uploads that have it fail.
 type Each<T extends string> = { [Value in T]: Value };
 
-const findingTypes: Each<FindingType> = { "no-email": "no-email" };
+const findingTypes: Each<FindingType> = {
+  "no-email": "no-email",
+  "no-phone": "no-phone",
+  "no-name": "no-name",
+  "link-not-written-out": "link-not-written-out",
+  "contact-in-margin": "contact-in-margin",
+};
 
 const severities: Each<Severity> = {
   critical: "critical",
@@ -49,6 +55,32 @@ const finding = z.strictObject({
     .optional(),
 });
 
+const foundField = z.strictObject({
+  status: z.literal("found"),
+  value: z.string(),
+});
+const uncertainField = z.strictObject({
+  status: z.literal("uncertain"),
+  value: z.string(),
+  reason: z.string(),
+});
+const field = z.discriminatedUnion("status", [
+  foundField,
+  uncertainField,
+  z.strictObject({ status: z.literal("missing") }),
+]);
+const knownField = z.discriminatedUnion("status", [foundField, uncertainField]);
+
+const parsedProfile = z.strictObject({
+  contact: z.strictObject({
+    name: field,
+    email: field,
+    phone: field,
+    location: field,
+    links: z.array(knownField),
+  }),
+});
+
 const analysisResult = z.discriminatedUnion("ok", [
   z.strictObject({
     ok: z.literal(true),
@@ -61,6 +93,7 @@ const analysisResult = z.discriminatedUnion("ok", [
         }),
       ),
       extractedText: z.string(),
+      parsedProfile,
       findings: z.array(finding),
     }),
   }),

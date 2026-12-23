@@ -6,6 +6,10 @@ import type { Analysis } from "../analysis";
 import { database } from "../server/database";
 import { settings } from "../server/settings";
 
+/** An Analysis that may be from before there was a Parsed Profile. */
+export type SavedAnalysis = Omit<Analysis, "parsedProfile"> &
+  Partial<Pick<Analysis, "parsedProfile">>;
+
 /**
  * Each Resume has a directory of its own, holding the PDF and its Analysis. The
  * database only records which User it belongs to. That keeps everything a
@@ -28,7 +32,7 @@ export function resumeIdOf(userId: string): string | null {
   return row ? String(row.id) : null;
 }
 
-export async function readAnalysis(id: string): Promise<Analysis> {
+export async function readAnalysis(id: string): Promise<SavedAnalysis> {
   const json = await readFile(analysisFile(id), "utf8");
   try {
     return JSON.parse(json);

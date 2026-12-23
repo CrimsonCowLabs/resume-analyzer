@@ -48,10 +48,11 @@ function job(doc, title, employer, dates, duties) {
 }
 
 /** `contact` draws the contact line, starting from the current position. */
-function resume(contact) {
+function resume(contact, name = "Jo Sample") {
   return (doc) => {
-    doc.font("Helvetica-Bold").fontSize(26).fillColor(INK).text("Jo Sample");
-    doc.moveDown(0.2).font("Helvetica").fontSize(10.5);
+    doc.fillColor(INK);
+    if (name) doc.font("Helvetica-Bold").fontSize(26).text(name).moveDown(0.2);
+    doc.font("Helvetica").fontSize(10.5);
     contact(doc);
 
     heading(doc, "Experience");
@@ -91,6 +92,22 @@ const linked = resume((doc) => {
     underline: true,
   });
 });
+
+const website = (doc) =>
+  doc.fillColor(ACCENT).text("My website", {
+    link: "https://example.com/jo-sample",
+    underline: true,
+  });
+
+/** Draws a line in the top margin, then goes back to where the page starts. */
+function inTopMargin(doc, text) {
+  const { top } = doc.page.margins;
+  doc.page.margins.top = 0;
+  doc.font("Helvetica").fontSize(10).fillColor(INK).text(text, MARGIN, 20);
+  doc.page.margins.top = top;
+  doc.x = MARGIN;
+  doc.y = top;
+}
 
 const pages = (count) => (doc) => {
   for (let page = 1; page <= count; page++) {
@@ -190,6 +207,27 @@ const fixtures = {
   "tests/fixtures/clean-resume.pdf": clean,
   "tests/fixtures/no-email.pdf": await pdf(missing),
   "tests/fixtures/email-only-in-link.pdf": await pdf(linked),
+  "tests/fixtures/no-phone.pdf": await pdf(
+    resume((doc) => doc.text(`${PLACE}  |  jo@example.com`)),
+  ),
+  "tests/fixtures/no-name.pdf": await pdf(
+    resume((doc) => doc.text(`${PLACE}  |  ${PHONE}  |  jo@example.com`), ""),
+  ),
+  "tests/fixtures/link-not-written-out.pdf": await pdf(
+    resume((doc) => {
+      doc.text(`${PLACE}  |  ${PHONE}  |  jo@example.com`);
+      website(doc);
+    }),
+  ),
+  "tests/fixtures/contact-in-margin.pdf": await pdf((doc) => {
+    inTopMargin(doc, `${PHONE}  |  jo@example.com`);
+    resume((doc) => doc.text(PLACE))(doc);
+  }),
+  // Everything that can be wrong with contact details, at every severity.
+  "tests/fixtures/several-problems.pdf": await pdf((doc) => {
+    inTopMargin(doc, PLACE);
+    resume(website, "")(doc);
+  }),
   // The same page, but one that viewers turn a quarter turn clockwise.
   "tests/fixtures/email-only-in-link-rotated.pdf": await pdf((doc) => {
     linked(doc);

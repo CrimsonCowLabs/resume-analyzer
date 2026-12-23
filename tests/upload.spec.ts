@@ -4,6 +4,7 @@ import { request } from "node:http";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Browser, Page } from "@playwright/test";
+import { drawPdf, drawResume } from "./support/draw-resume";
 import { expectSignedOut, signIn } from "./support/sign-in";
 import {
   BASE_PATH,
@@ -94,6 +95,82 @@ test("a User uploads a Resume, sees its Analysis, and finds it at the next sign-
   await expectSignedOut(page);
   await signIn(page, app, "jo@example.com");
   await expectResume(page, "Jo Sample");
+});
+
+test("the Parsed Profile marks uncertain fields, and links in it can't be clicked", async ({
+  page,
+  app,
+}) => {
+  const pdf = await drawPdf((doc) =>
+    drawResume(doc, {
+      contact: ["Phone: 555-0199", "jo @example.com", "https://example.com/jo"],
+    }),
+  );
+  await signIn(page, app, "jo@example.com");
+  await upload(page, {
+    name: "resume.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
+
+  // The most severe come first, whatever order the rules run in.
+  await expect(
+    page.getByRole("tabpanel").getByRole("listitem").getByRole("heading"),
+  ).toHaveText([
+    "Email address may not be recognised",
+    "Phone number may not be recognised",
+  ]);
+  await page.getByRole("tab", { name: "Parsed Profile" }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("definition")).toHaveText([
+    "Found Jo Sample",
+    /^Uncertain jo @example\.com It has a space/,
+    /^Uncertain 555-0199 It is too short/,
+    "Missing",
+    "Found https://example.com/jo",
+  ]);
+  await expect(panel.getByRole("link")).toHaveCount(0);
+});
+
+test("every kind of Finding about contact details can be saved", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  await upload(page, fixture("several-problems"));
+
+  await expect(
+    page.getByRole("tabpanel").getByRole("listitem").getByRole("heading"),
+  ).toHaveText([
+    "No email address found",
+    "No name found",
+    "No phone number found",
+    "Link address is not written out",
+    "Contact details are in the page margin",
+  ]);
+});
+
+test("an Analysis from before the Parsed Profile still opens", async ({
+  page,
+  app,
+}) => {
+  await signIn(page, app, "jo@example.com");
+  await upload(page, fixture("no-email"));
+  await expectResume(page, "Jo Sample");
+  const [saved] = await savedDirectories(app);
+  const file = path.join(app.dataDir, "resumes", saved!, "analysis.json");
+  const analysis = JSON.parse(readFileSync(file, "utf8"));
+  delete analysis.parsedProfile;
+  await writeFile(file, JSON.stringify({ ...analysis, rulesVersion: 1 }));
+  await page.reload();
+
+  await expect(
+    page.getByRole("heading", { name: "No email address found" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Parsed Profile" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText(
+    "made before we added the Parsed Profile",
+  );
 });
 
 test("a Resume is kept when the app restarts, and leftovers are removed", async ({

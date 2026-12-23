@@ -1,4 +1,5 @@
 import { findProblems } from "./findings.ts";
+import { parseProfile } from "./parsed-profile.ts";
 import { readPdf } from "./read-pdf.ts";
 import type { AnalysisResult } from "./types.ts";
 
@@ -8,7 +9,7 @@ export type * from "./types.ts";
  * Increase this whenever a change to the rules, or to PDF.js, can change an
  * Analysis. Stored Analyses made by an older version are then made again.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 export const MAX_PAGES = 10;
 
@@ -21,13 +22,15 @@ export async function analyse(pdf: Uint8Array): Promise<AnalysisResult> {
   if (!read.ok) return read;
 
   const { parsed } = read;
+  const parsedProfile = parseProfile(parsed);
   return {
     ok: true,
     analysis: {
       rulesVersion: RULES_VERSION,
       pages: parsed.pages.map(({ width, height }) => ({ width, height })),
       extractedText: parsed.text,
-      findings: findProblems(parsed),
+      parsedProfile,
+      findings: findProblems(parsed, parsedProfile),
     },
   };
 }

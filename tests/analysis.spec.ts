@@ -19,6 +19,13 @@ test.describe("Analysis", () => {
     expect(analysis.extractedText).toContain(
       "Jo Sample\nSpringfield, Illinois | (555) 010-0199 | jo@example.com\nExperience\nWarehouse Lead\n",
     );
+    expect(analysis.parsedProfile.contact).toEqual({
+      name: { status: "found", value: "Jo Sample" },
+      email: { status: "found", value: "jo@example.com" },
+      phone: { status: "found", value: "(555) 010-0199" },
+      location: { status: "found", value: "Springfield, Illinois" },
+      links: [],
+    });
     expect(analysis.pages).toEqual([{ width: 612, height: 792 }]);
   });
 

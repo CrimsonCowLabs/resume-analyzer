@@ -6,15 +6,48 @@ export type Analysis = {
   pages: PageSize[];
   /** The text in the PDF's internal order. Untrusted: never use it as markup. */
   extractedText: string;
+  parsedProfile: ParsedProfile;
   /** Most severe first. */
   findings: Finding[];
 };
+
+/** The fields a Generic ATS would fill in from the Extracted Text. */
+export type ParsedProfile = { contact: ContactDetails };
+
+export type ContactDetails = {
+  name: Field;
+  email: Field;
+  phone: Field;
+  location: Field;
+  /** Empty when they are missing. */
+  links: KnownField[];
+};
+
+export type Field = KnownField | { status: "missing" };
+
+/**
+ * A value is always copied from the Extracted Text exactly as it is there, never
+ * repaired. It is just as untrusted.
+ */
+export type KnownField =
+  | { status: "found"; value: string }
+  | {
+      status: "uncertain";
+      value: string;
+      /** Why, as a sentence. */
+      reason: string;
+    };
 
 export type PageSize = { width: number; height: number };
 
 export type Severity = "critical" | "warning" | "note";
 
-export type FindingType = "no-email";
+export type FindingType =
+  | "no-email"
+  | "no-phone"
+  | "no-name"
+  | "link-not-written-out"
+  | "contact-in-margin";
 
 export type Finding = {
   type: FindingType;

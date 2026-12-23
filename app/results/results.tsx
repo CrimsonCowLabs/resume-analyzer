@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { Analysis } from "../../analysis";
+import type { SavedAnalysis } from "../../resumes";
 import { ExtractedText } from "./extracted-text";
 import { Findings, showButtonId } from "./findings";
+import { ParsedProfileView } from "./parsed-profile";
 import { PdfViewer } from "./pdf-viewer";
 import styles from "./results.module.css";
 import { Tabs } from "./tabs";
@@ -13,10 +14,10 @@ export function Results({
   analysis,
   pdfUrl,
 }: {
-  analysis: Analysis;
+  analysis: SavedAnalysis;
   pdfUrl: string;
 }) {
-  const { findings, extractedText, pages } = analysis;
+  const { findings, extractedText, parsedProfile, pages } = analysis;
   const [selected, setSelected] = useState<number | null>(null);
   const finding = selected === null ? undefined : findings[selected];
 
@@ -40,6 +41,11 @@ export function Results({
             id: "extracted-text",
             label: "Extracted Text",
             content: <ExtractedText text={extractedText} />,
+          },
+          {
+            id: "parsed-profile",
+            label: "Parsed Profile",
+            content: <ParsedProfileView profile={parsedProfile} />,
           },
         ]}
       />
