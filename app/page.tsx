@@ -18,8 +18,8 @@ export default function LandingPage() {
           <Link href="/sample">See a Sample Analysis</Link>
         </p>
         <p className={styles.status}>
-          Uploading needs an account. We&rsquo;re still building some parts, so
-          you can&rsquo;t replace or delete your upload yet.
+          Uploading needs an account. You can replace or delete your Resume at
+          any time, and we delete it if you don&rsquo;t sign in for 90 days.
         </p>
       </section>
 

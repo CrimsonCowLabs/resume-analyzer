@@ -216,6 +216,25 @@ export async function deleteResume(
 }
 
 /**
+ * Deletes the Resumes of several Users as `deleteResume` does, all in one go. By
+ * the time this returns its promise, nobody can open them, and what remains is to
+ * remove them from the disk.
+ */
+export async function deleteResumesOf(userIds: string[]): Promise<Deletion> {
+  const deleted = database()
+    .prepare(
+      `DELETE FROM resume WHERE user_id IN (SELECT value FROM json_each(?))
+       RETURNING id, user_id`,
+    )
+    .all(JSON.stringify(userIds));
+  for (const { id, user_id } of deleted) {
+    leftovers().set(String(id), String(user_id));
+    stopUpload(String(user_id));
+  }
+  return finishDeleting(...userIds);
+}
+
+/**
  * Deletes a User with their Resume. `deleteRecords` must delete everything else
  * that the database has about them, and must not wait for anything. If it throws,
  * nothing is deleted.
@@ -235,11 +254,11 @@ export async function deleteWithResume(
 }
 
 /** Never throws, because by now the deletion can't be undone. */
-async function finishDeleting(userId: string): Promise<Deletion> {
-  await Promise.all([uploadStopped(userId), stopRefresh(userId)]);
-  await removeLeftovers(userId);
+async function finishDeleting(...userIds: string[]): Promise<Deletion> {
+  await Promise.all(userIds.flatMap((id) => [uploadStopped(id), stopRefresh(id)]));
+  for (const id of userIds) await removeLeftovers(id);
   const erased = await eraseDeletedRows();
-  return erased && !hasLeftovers(userId) ? "deleted" : "incomplete";
+  return erased && !userIds.some(hasLeftovers) ? "deleted" : "incomplete";
 }
 
 /** Directories that are to be removed, and whose they were, if that is known. */

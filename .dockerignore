@@ -14,6 +14,7 @@
 !package-lock.json
 !proxy.ts
 !resumes
+!retention
 !server
 !tsconfig.json
 public/pdfjs

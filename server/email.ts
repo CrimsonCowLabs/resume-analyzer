@@ -5,11 +5,27 @@ import { settings } from "./settings";
 
 export type Email = { to: string; subject: string; text: string };
 
+/** Resend answered that it won't send an email. After other errors, it may have. */
+export class EmailRefused extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Sends an email, or throws if it couldn't be handed over. Errors never include
  * the address or the text, so they are safe to log.
+ *
+ * If it isn't clear whether an email was sent, the same one can be sent again
+ * with the same `idempotencyKey`. Within 24 hours, Resend delivers it only once.
  */
-export async function sendEmail(email: Email): Promise<void> {
+export async function sendEmail({
+  idempotencyKey,
+  ...email
+}: Email & { idempotencyKey?: string }): Promise<void> {
   const config = settings().email;
   if (config.via === "files") return writeToInbox(config.directory, email);
 
@@ -18,6 +34,7 @@ export async function sendEmail(email: Email): Promise<void> {
     headers: {
       Authorization: `Bearer ${config.apiKey}`,
       "Content-Type": "application/json",
+      ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
     },
     body: JSON.stringify({ from: config.from, ...email }),
     signal: AbortSignal.timeout(10_000),
@@ -30,9 +47,13 @@ export async function sendEmail(email: Email): Promise<void> {
     const body: unknown = await response.json().catch(() => null);
     const name =
       body && typeof body === "object" && "name" in body ? body.name : "";
-    throw new Error(
-      `Resend refused an email with status ${response.status} ${name}`.trim(),
-    );
+    const message =
+      `Resend refused an email with status ${response.status} ${name}`.trim();
+    // 409 means that Resend already has an email with this key.
+    const isRefusal = response.status < 500 && response.status !== 409;
+    throw isRefusal
+      ? new EmailRefused(message, response.status)
+      : new Error(message);
   }
 }
 

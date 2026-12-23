@@ -11,6 +11,17 @@ test.describe("landing page", { tag: "@image" }, () => {
     }
   });
 
+  test("says how an upload is removed, and that nothing is unfinished", async ({
+    page,
+  }) => {
+    await page.goto(BASE_PATH);
+
+    const main = page.getByRole("main");
+    await expect(main).toContainText("You can replace or delete your Resume");
+    await expect(main).toContainText("90 days");
+    await expect(main).not.toContainText("still building");
+  });
+
   test("says it models a Generic ATS and not a named vendor", async ({
     page,
   }) => {

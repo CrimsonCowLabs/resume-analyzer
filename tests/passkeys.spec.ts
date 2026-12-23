@@ -605,7 +605,9 @@ test("an app from before passkeys keeps its accounts when it is upgraded", async
     await before.stop();
     // What the database was like then.
     const db = new DatabaseSync(path.join(dataDir, "resume-analyzer.db"));
-    db.exec("DROP TABLE passkey; PRAGMA user_version = 2;");
+    db.exec(
+      "DROP TABLE deletion_warning; DROP TABLE passkey; PRAGMA user_version = 2;",
+    );
     db.close();
 
     const after = await startApp({ DATA_DIR: dataDir });

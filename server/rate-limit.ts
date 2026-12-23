@@ -9,6 +9,14 @@ export type Limit = {
   windowMinutes: number;
 };
 
+/** Returns how many there were. */
+export const deleteExpiredLimits = () =>
+  Number(
+    database()
+      .prepare("DELETE FROM rate_limit_use WHERE expires_at <= ?")
+      .run(Date.now()).changes,
+  );
+
 /**
  * Uses up one of each limit, or none of them if any has run out, and says which
  * happened. Refused attempts don't count, so a limit always frees up in time.
@@ -24,7 +32,7 @@ export function consumeLimits(limits: Limit[]): boolean {
   }));
 
   return transaction(() => {
-    db.prepare("DELETE FROM rate_limit_use WHERE expires_at <= ?").run(now);
+    deleteExpiredLimits();
     const count = db.prepare(
       "SELECT count(*) AS used FROM rate_limit_use WHERE key = ?",
     );

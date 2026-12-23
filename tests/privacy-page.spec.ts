@@ -52,6 +52,7 @@ test.describe("privacy page", { tag: "@image" }, () => {
     await expect(stored).toContainText("analysed on our server");
     await expect(stored).toContainText("uploads by account");
     await expect(stored).toContainText("lasts 5 minutes");
+    await expect(stored).toContainText("deleted when you sign out or within a day after it expires");
     await expect(stored).toContainText("Deleting your account doesn’t remove these codes");
   });
 
@@ -94,15 +95,9 @@ test.describe("privacy page", { tag: "@image" }, () => {
     }
     await expect(removal).toContainText("90 days after your last sign-in");
     await expect(removal).toContainText("7 days before");
+    await expect(removal).toContainText("your Resume stays while we keep trying");
     await expect(removal).toContainText("leave out Resumes");
-  });
-
-  test("says what isn't ready yet", async ({ page }) => {
-    await page.goto(PRIVACY);
-
-    const notice = page.getByText("We’re still building it");
-    await expect(notice).toContainText("90-day cleanup");
-    await expect(notice).not.toContainText("delete your");
+    await expect(page.getByRole("main")).not.toContainText("building");
   });
 
   test("fits the width of a small phone", async ({ page }) => {

@@ -30,11 +30,21 @@ export async function migrateAccountTables() {
 /**
  * Deletes expired magic links and passkey challenges, which can hold an email
  * address. Better Auth does this only for magic links, and not every time.
+ * Returns how many there were.
  */
-export async function deleteExpiredRequests() {
+export const deleteExpiredRequests = () => deleteExpired("verification");
+
+/**
+ * Deletes sessions that have expired, which would add up to a history of sign-ins.
+ * Better Auth does this only for a browser that comes back. Returns how many there
+ * were.
+ */
+export const deleteExpiredSessions = () => deleteExpired("session");
+
+async function deleteExpired(model: "verification" | "session"): Promise<number> {
   const { adapter } = await auth().$context;
-  await adapter.deleteMany({
-    model: "verification",
+  return adapter.deleteMany({
+    model,
     where: [{ field: "expiresAt", operator: "lt", value: new Date() }],
   });
 }

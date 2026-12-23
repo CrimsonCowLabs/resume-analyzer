@@ -17,10 +17,6 @@ export default function PrivacyPage() {
           and how to remove it. This page is about Resume Analyzer only, not the
           rest of the website it is part of.
         </p>
-        <p className={styles.notice}>
-          The 90-day cleanup isn&rsquo;t running yet. We&rsquo;re still building it.
-          This page describes how it will work.
-        </p>
       </div>
 
       <section aria-labelledby="stored">
@@ -46,8 +42,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>When you joined and signed in.</strong> We use your last
-            sign-in to decide when to delete a forgotten Resume. Records of
-            earlier sign-ins can stay until you delete your account.
+            sign-in to decide when to delete a forgotten Resume. If we email you
+            a warning about that, we note when. The record of each sign-in is
+            deleted when you sign out or within a day after it expires, which is
+            30 days after you signed in.
           </li>
         </ul>
         <p>
@@ -72,8 +70,7 @@ export default function PrivacyPage() {
           and by internet (IP) address. We count attempts to add or use a passkey
           by IP address, and uploads by account. We store a scrambled code for
           each, not the address or account itself. A code normally counts for an
-          hour and is deleted the next time anyone asks for a link, adds or uses
-          a passkey, or uploads a PDF. Deleting your account doesn&rsquo;t remove
+          hour and is deleted within a day after that. Deleting your account doesn&rsquo;t remove
           these codes any sooner, because that would let someone get around the
           limits.
         </p>
@@ -84,8 +81,8 @@ export default function PrivacyPage() {
         <p>
           If you ask for a link and don&rsquo;t use it, or start adding a passkey
           and don&rsquo;t finish, we keep your email address with that request.
-          It is deleted when you delete your account, or when someone next uses
-          a link or a passkey after yours has expired.
+          It is deleted when you delete your account, or within a day after the
+          request expires.
         </p>
       </section>
 
@@ -157,7 +154,8 @@ export default function PrivacyPage() {
         <p>
           We delete your Resume and its Analysis 90 days after your last
           sign-in. We email you 7 days before, and signing in keeps them. If
-          that email goes out late, we wait until 7 days after it was sent. Your
+          that email goes out late, we wait until 7 days after it was sent. If it
+          can&rsquo;t be sent, your Resume stays while we keep trying. Your
           account stays until you delete it.
         </p>
         <h3>Backups</h3>

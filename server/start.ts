@@ -1,5 +1,6 @@
 import { migrateAccountTables } from "../accounts/auth";
 import { cleanUpResumes } from "../resumes";
+import { startRetention } from "../retention";
 import { recordPeerAddresses } from "./client-address";
 import { installAdjustableClock } from "./clock";
 import { eraseDeletedRows, migrateAppTables } from "./database";
@@ -16,6 +17,7 @@ export async function start() {
     await cleanUpResumes();
     // For what an earlier version, or a deletion that was cut off, left behind.
     await eraseDeletedRows();
+    startRetention();
   } catch (error) {
     console.error(error instanceof SettingsError ? error.message : error);
     process.exit(1);

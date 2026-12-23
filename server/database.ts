@@ -27,6 +27,21 @@ const migrations = [
   // Better Auth doesn't refuse a passkey that another User already has. With a
   // copy, someone could have that User sign in to the wrong account.
   `CREATE UNIQUE INDEX passkey_credential ON passkey (credentialID);`,
+  // The warning before a User's forgotten Resume is deleted, which `retention/`
+  // looks after. It counts only while `last_sign_in_at` is still their last
+  // sign-in. Times are in milliseconds, except that one, which is a copy.
+  `CREATE TABLE deletion_warning (
+    user_id TEXT PRIMARY KEY REFERENCES user(id) ON DELETE CASCADE,
+    last_sign_in_at TEXT NOT NULL,
+    -- Null if the email was refused, and so the next try is a new one.
+    email_key TEXT UNIQUE,
+    -- As the email says, or later if it was sent late.
+    delete_at INTEGER NOT NULL,
+    first_tried_at INTEGER NOT NULL,
+    next_try_at INTEGER NOT NULL,
+    tries INTEGER NOT NULL,
+    sent_at INTEGER
+  ) STRICT;`,
 ];
 
 /** The one connection that everything shares, Better Auth included. */
