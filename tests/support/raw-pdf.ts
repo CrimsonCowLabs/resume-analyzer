@@ -12,18 +12,24 @@ type RawPage = {
   drawings?: Record<string, PdfObject>;
   /** Written into the page's own dictionary. */
   extra?: string;
+  isCompressed?: boolean;
 };
 
 /**
  * Writes a PDF from its drawing instructions, for what PDFKit can't draw. Every
  * drawing (form XObject) can use every font and drawing.
  */
-export function rawPdf({ content, fonts = {}, drawings = {}, extra = "" }: RawPage) {
+export function rawPdf({ content, fonts = {}, drawings = {}, extra = "", isCompressed }: RawPage) {
   const objects: PdfObject[] = [
     { dictionary: "/Type /Catalog /Pages 2 0 R" },
     { dictionary: "/Type /Pages /Kids [3 0 R] /Count 1" },
     { dictionary: "" },
-    { dictionary: "", stream: content },
+    isCompressed
+      ? {
+          dictionary: "/Filter /FlateDecode",
+          stream: deflateSync(content).toString("latin1"),
+        }
+      : { dictionary: "", stream: content },
     { dictionary: "/Type /Font /Subtype /Type1 /BaseFont /Helvetica" },
     { dictionary: "" },
   ];

@@ -10,6 +10,7 @@ import {
 import "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import {
   readDrawing,
+  shrinkPaths,
   type Box,
   type Drawing,
   type DrawnGlyph,
@@ -181,8 +182,27 @@ async function readPage(page: PDFPageProxy) {
   return { viewport: page.getViewport({ scale: 1 }), items, annotations, drawing };
 }
 
+/**
+ * PDF.js keeps every shape on a page until it has them all, which for detailed
+ * artwork is more memory than an analysis gets. This makes them smaller as they
+ * arrive. It relies on a private method of PDF.js, and does nothing without it.
+ */
+function shrinkPathsOf(page: PDFPageProxy) {
+  type Chunk = { fnArray: number[]; argsArray: unknown[] };
+  const inner = page as unknown as {
+    _renderPageChunk?: (chunk: Chunk, ...others: unknown[]) => void;
+  };
+  const add = inner._renderPageChunk;
+  if (typeof add !== "function") return;
+  inner._renderPageChunk = (chunk, ...others) => {
+    shrinkPaths(chunk);
+    add.call(page, chunk, ...others);
+  };
+}
+
 async function readPageDrawing(page: PDFPageProxy): Promise<Drawing> {
   try {
+    shrinkPathsOf(page);
     return readDrawing(
       // Text items leave out what annotations show, so this does too.
       await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE }),

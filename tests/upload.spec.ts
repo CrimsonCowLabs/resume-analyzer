@@ -583,6 +583,27 @@ test.describe("with a limit of two uploads in 30 minutes", () => {
   });
 });
 
+test("a page of detailed artwork can be analysed", async ({ page, app }) => {
+  test.setTimeout(60_000);
+  await signIn(page, app, "jo@example.com");
+  // More than an analysis has memory for, if it keeps all of each shape.
+  const shapes = Array.from(
+    { length: 600_000 },
+    (_, i) => `${i % 600} ${i % 300} m ${(i * 7) % 600} ${i % 290} l S`,
+  );
+  await upload(page, {
+    name: "artwork.pdf",
+    mimeType: "application/pdf",
+    buffer: rawPdf({ content: `${plainResume}\n${shapes.join("\n")}`, isCompressed: true }),
+  });
+
+  // An analysis may take 30 seconds, and this one needs several.
+  await expect(
+    page.getByRole("heading", { name: "Your Resume", exact: true }),
+  ).toBeVisible({ timeout: 35_000 });
+  await expectResume(page, "Jo Sample");
+});
+
 test("a PDF that crashes or stalls the parser harms nothing else", async ({
   page,
   app,

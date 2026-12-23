@@ -432,7 +432,7 @@ export function readDrawing(
         clipsNext = true;
         break;
       case OPS.constructPath:
-        paintPath(...(args as unknown as Parameters<typeof paintPath>));
+        paintPath(...(args as unknown as PathArgs));
         break;
       case OPS.shadingFill:
         paint(state.clip, null, state.fillOpacity);
@@ -521,7 +521,7 @@ export function readDrawing(
     clipTo(transformBox(toBox(bbox), matrix), isUpright(matrix));
   }
 
-  function paintPath(op: number, [path]: [ArrayLike<number> | null], bounds: ArrayLike<number> | null) {
+  function paintPath(...[op, [path], bounds]: PathArgs) {
     const clips = clipsNext;
     clipsNext = false;
     if (!path || !bounds) return;
@@ -543,6 +543,28 @@ export function readDrawing(
       }
     }
     if (clips) clipTo(box, isRectangle);
+  }
+}
+
+type PathArgs = [op: number, [path: ArrayLike<number> | null], bounds: ArrayLike<number> | null];
+
+/** Keeps only what `readDrawing` uses of the paths in some instructions. */
+export function shrinkPaths({
+  fnArray,
+  argsArray,
+}: {
+  fnArray: number[];
+  argsArray: unknown[];
+}) {
+  for (const [i, fn] of fnArray.entries()) {
+    if (fn !== OPS.constructPath) continue;
+    const [op, [path], bounds] = argsArray[i] as PathArgs;
+    if (!path || !bounds) continue;
+    argsArray[i] = [
+      op,
+      isOneRectangle(path) ? ANY_RECTANGLE : ANY_OTHER_PATH,
+      Array.from(bounds),
+    ] satisfies PathArgs;
   }
 }
 
@@ -593,6 +615,12 @@ function isOneRectangle(path: ArrayLike<number>): boolean {
     });
   return isLevel(0) || isLevel(1);
 }
+
+// Stand for every path of their kind, because only the kind and the bounds matter.
+const ANY_RECTANGLE: [number[]] = [
+  [MOVE_TO, 0, 0, LINE_TO, 1, 0, LINE_TO, 1, 1, LINE_TO, 0, 1, CLOSE_PATH],
+];
+const ANY_OTHER_PATH: [number[]] = [[]];
 
 const isSame = (a: [number, number], b: [number, number]) =>
   Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
