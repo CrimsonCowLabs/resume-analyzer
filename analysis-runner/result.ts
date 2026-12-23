@@ -11,6 +11,8 @@ import type {
 type Each<T extends string> = { [Value in T]: Value };
 
 const findingTypes: Each<FindingType> = {
+  "no-readable-text": "no-readable-text",
+  "garbled-text": "garbled-text",
   "no-email": "no-email",
   "no-phone": "no-phone",
   "no-name": "no-name",
@@ -18,6 +20,9 @@ const findingTypes: Each<FindingType> = {
   "job-dates": "job-dates",
   "link-not-written-out": "link-not-written-out",
   "contact-in-margin": "contact-in-margin",
+  "hidden-text": "hidden-text",
+  "large-image": "large-image",
+  "stray-characters": "stray-characters",
 };
 
 const severities: Each<Severity> = {

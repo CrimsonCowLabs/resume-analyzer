@@ -5,6 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Browser, Page } from "@playwright/test";
 import { drawPdf, drawResume } from "./support/draw-resume";
+import { fontReading, lines, plainResume, png, rawPdf } from "./support/raw-pdf";
 import { expectSignedOut, signIn } from "./support/sign-in";
 import {
   BASE_PATH,
@@ -150,6 +151,57 @@ test("every kind of Finding about contact details can be saved", async ({
     "Link address is not written out",
     "Contact details are in the page margin",
   ]);
+});
+
+test("every kind of Finding about unreadable and hidden text can be saved", async ({
+  page,
+  app,
+  browser,
+}) => {
+  const GARBLED = "\uE001\uE002\uE003 \uE004\uE005\uE006 \uE007\uE008\uE009";
+  const garbled = fontReading(GARBLED);
+  const icon = fontReading("\uF095");
+  await signIn(page, app, "jo@example.com");
+  await upload(page, {
+    name: "resume.pdf",
+    mimeType: "application/pdf",
+    buffer: rawPdf({
+      content: [
+        plainResume,
+        lines([garbled.show(GARBLED)], "G", 500),
+        lines([icon.show("\uF095")], "I", 480),
+        // White on white, and an image with a pixel for each point.
+        "1 g",
+        lines(["(managed Kubernetes) Tj"], "F", 460),
+        `q 490 0 0 380 60 40 cm BI /W 490 /H 380 /BPC 1 /CS /G ID ${"\xaa".repeat(62 * 380)} EI Q`,
+      ].join("\n"),
+      fonts: { G: garbled.font, I: icon.font },
+    }),
+  });
+  for (const title of [
+    "Text comes out as garbled characters",
+    "Hidden text",
+    "Large image that may contain text",
+    "Icons or symbols come out as stray characters",
+  ]) {
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: `page 1: ${title}` }).click();
+    await expect(page.getByTestId("highlight")).toBeVisible();
+  }
+
+  const second = await newUser(browser, app, "sam@example.com");
+  await upload(second, {
+    name: "scan.pdf",
+    mimeType: "application/pdf",
+    buffer: await drawPdf((doc) =>
+      doc.image(png(850, 1100), 0, 0, { width: 612, height: 792 }),
+    ),
+  });
+  await expect(second.getByRole("heading", { name: "No readable text" })).toBeVisible();
+  await expect(second.getByRole("tab", { name: "Findings (1)" })).toBeVisible();
+  await second.getByRole("button", { name: /Highlight in the PDF/ }).click();
+  await expect(second.getByTestId("highlight")).toBeVisible();
+  await second.context().close();
 });
 
 test("Findings about work and a resume in another language can be saved", async ({

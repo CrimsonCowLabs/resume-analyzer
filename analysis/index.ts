@@ -10,7 +10,7 @@ export type * from "./types.ts";
  * Increase this whenever a change to the rules, or to PDF.js, can change an
  * Analysis. Stored Analyses made by an older version are then made again.
  */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const MAX_PAGES = 10;
 

@@ -75,13 +75,18 @@ export type PageSize = { width: number; height: number };
 export type Severity = "critical" | "warning" | "note";
 
 export type FindingType =
+  | "no-readable-text"
+  | "garbled-text"
   | "no-email"
   | "no-phone"
   | "no-name"
   | "no-section-heading"
   | "job-dates"
   | "link-not-written-out"
-  | "contact-in-margin";
+  | "contact-in-margin"
+  | "hidden-text"
+  | "large-image"
+  | "stray-characters";
 
 export type Finding = {
   type: FindingType;

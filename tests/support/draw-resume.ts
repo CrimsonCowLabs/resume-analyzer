@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
-import { analyse, type Analysis } from "../../analysis";
+import type { Analysis } from "../../analysis";
+import { analysisOf } from "./raw-pdf";
 
 type Doc = InstanceType<typeof PDFDocument>;
 
@@ -40,9 +41,7 @@ export function drawResume(
 export async function analysisOfDrawing(
   draw: (doc: Doc) => void,
 ): Promise<Analysis> {
-  const result = await analyse(await drawPdf(draw));
-  if (!result.ok) throw new Error(`Rejected: ${result.rejection}`);
-  return result.analysis;
+  return analysisOf(await drawPdf(draw));
 }
 
 export const analysisWith = (parts: Parts) =>

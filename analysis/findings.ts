@@ -2,6 +2,7 @@ import { EMAIL, phoneDigits, writtenContacts } from "./contact.ts";
 import { locate, occurrences, toLocation, union } from "./locate.ts";
 import type { ParsedPdf, TextRun } from "./read-pdf.ts";
 import { readSections } from "./sections.ts";
+import { hiddenText, largeImage, noReadableText, oddText } from "./unreadable.ts";
 import { readWork } from "./work.ts";
 import type {
   Finding,
@@ -22,6 +23,8 @@ const rules: Rule[] = [
   jobDates,
   linkNotWrittenOut,
   contactInMargin,
+  hiddenText,
+  largeImage,
 ];
 
 /**
@@ -29,6 +32,19 @@ const rules: Rule[] = [
  * They would blame a resume in another language for what we can't read.
  */
 const needEnglish = new Set<Rule>([noName, noSectionHeading, jobDates]);
+
+/**
+ * Those that report something they couldn't find. In text that is garbled
+ * throughout they would only repeat that, with the wrong cause.
+ */
+const needReadable = new Set<Rule>([
+  noName,
+  noEmail,
+  noPhone,
+  noSectionHeading,
+  jobDates,
+  linkNotWrittenOut,
+]);
 
 const rank: Record<Severity, number> = { critical: 0, warning: 1, note: 2 };
 
@@ -38,9 +54,16 @@ export function findProblems(
   profile: ParsedProfile,
   seemsEnglish: boolean,
 ): Finding[] {
+  // Everything else would follow from this.
+  const noText = noReadableText(pdf, profile);
+  if (noText.length > 0) return noText;
+
+  const odd = oddText(pdf);
   return rules
     .filter((rule) => seemsEnglish || !needEnglish.has(rule))
+    .filter((rule) => !odd.isThroughout || !needReadable.has(rule))
     .flatMap((rule) => rule(pdf, profile))
+    .concat(odd.findings)
     .sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
 
@@ -61,18 +84,17 @@ function noName(pdf: ParsedPdf, { contact: { name } }: ParsedProfile): Finding[]
       },
     ];
   }
-  const first = pdf.runs[0];
+  // Without any text, only that is reported.
+  const first = pdf.runs[0]!;
   return [
     {
       ...finding,
       title: "No name found",
-      evidence: first
-        ? `The text starts with “${shorten(pdf.text.slice(first.start, first.end))}”, and nothing near it has the form of a person’s name.`
-        : "There is no text in which to look for a name.",
+      evidence: `The text starts with “${shorten(pdf.text.slice(first.start, first.end))}”, and nothing near it has the form of a person’s name.`,
       likelyCause:
         "Your name is missing, is part of a picture, or comes after other text in the PDF’s internal order.",
       fix: "Type your full name as ordinary text on a line of its own at the top of the first page, then export the PDF again.",
-      ...(first && { location: { page: first.page, region: first.region } }),
+      location: { page: first.page, region: first.region },
     },
   ];
 }
@@ -180,7 +202,6 @@ function noPhone(
  * leave out their skills, so one that is missing isn't a problem in itself.
  */
 function noSectionHeading(pdf: ParsedPdf): Finding[] {
-  if (pdf.text.trim() === "") return [];
   const isRecognised = readSections(pdf).some(({ kind }) =>
     ["work", "education", "skills"].includes(kind),
   );
