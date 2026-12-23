@@ -80,6 +80,13 @@
   cursor: pointer;
 }
 
+.section .deleteAccount {
+  justify-self: start;
+  border-color: var(--critical);
+  background: var(--paper);
+  color: var(--critical);
+}
+
 .section button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -100,11 +107,6 @@
   color: var(--link);
 }
 
-.section .buttons .danger {
-  border-color: var(--critical);
-  background: var(--critical);
-}
-
 .notice {
   padding: 1rem 1.25rem;
   background: var(--paper);
@@ -113,23 +115,4 @@
 
 .problem {
   color: var(--critical);
-}
-
-.dialog {
-  max-width: min(28rem, calc(100vw - 2.5rem));
-  margin: auto;
-  padding: 1.5rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.25rem;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.dialog::backdrop {
-  background: rgb(22 33 31 / 60%);
-}
-
-.dialog form {
-  display: grid;
-  gap: 1rem;
 }

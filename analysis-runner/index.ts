@@ -6,7 +6,7 @@ import { once } from "../server/once";
 import { parseResult } from "./result";
 import { TIME_LIMIT_SECONDS } from "./time-limit";
 
-export type Failure = "busy" | "too-slow" | "crashed";
+export type Failure = "busy" | "too-slow" | "crashed" | "cancelled";
 
 export type RunResult =
   | { ok: true; analysis: Analysis }
@@ -43,18 +43,24 @@ export const analysisIsBusy = () => running().count >= MAX_RUNNING;
  * Analyses a PDF in a process of its own, so that one which crashes or stalls
  * PDF.js can't harm the app. The process gets the PDF and nothing else: none of
  * the app's settings, and no right to read its data or write any file.
+ *
+ * `signal` stops it early, and the result is then "cancelled".
  */
-export async function runAnalysis(pdf: Uint8Array): Promise<RunResult> {
+export async function runAnalysis(
+  pdf: Uint8Array,
+  signal: AbortSignal,
+): Promise<RunResult> {
+  if (signal.aborted) return { ok: false, reason: "cancelled" };
   if (analysisIsBusy()) return { ok: false, reason: "busy" };
   running().count++;
   try {
-    return await run(pdf);
+    return await run(pdf, signal);
   } finally {
     running().count--;
   }
 }
 
-async function run(pdf: Uint8Array): Promise<RunResult> {
+async function run(pdf: Uint8Array, signal: AbortSignal): Promise<RunResult> {
   const child = start();
   let tooSlow = false;
   const timer = setTimeout(() => {
@@ -62,6 +68,8 @@ async function run(pdf: Uint8Array): Promise<RunResult> {
     // Unlike other signals, this one stops a process that is stuck in a loop.
     child.kill("SIGKILL");
   }, TIME_LIMIT_SECONDS * 1000);
+  const cancel = () => child.kill("SIGKILL");
+  signal.addEventListener("abort", cancel);
 
   // Resolves once the process has gone, so it never outlives its turn.
   const ended = new Promise<string>((resolve) => {
@@ -82,7 +90,9 @@ async function run(pdf: Uint8Array): Promise<RunResult> {
   );
   const ending = await ended;
   clearTimeout(timer);
+  signal.removeEventListener("abort", cancel);
 
+  if (signal.aborted) return { ok: false, reason: "cancelled" };
   if (tooSlow) {
     console.error(`An analysis was stopped after ${TIME_LIMIT_SECONDS} seconds.`);
     return { ok: false, reason: "too-slow" };

@@ -2,7 +2,7 @@ import { migrateAccountTables } from "../accounts/auth";
 import { cleanUpResumes } from "../resumes";
 import { recordPeerAddresses } from "./client-address";
 import { installAdjustableClock } from "./clock";
-import { migrateAppTables } from "./database";
+import { eraseDeletedRows, migrateAppTables } from "./database";
 import { settings, SettingsError } from "./settings";
 
 /** Gets everything ready before the first request, or stops the process. */
@@ -14,6 +14,8 @@ export async function start() {
     await migrateAccountTables();
     migrateAppTables();
     await cleanUpResumes();
+    // For what an earlier version, or a deletion that was cut off, left behind.
+    await eraseDeletedRows();
   } catch (error) {
     console.error(error instanceof SettingsError ? error.message : error);
     process.exit(1);

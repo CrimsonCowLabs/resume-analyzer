@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { setTimeout as sleep } from "node:timers/promises";
+import { errorCode, keepTrying } from "./keep-trying";
 import { once } from "./once";
 import { settings } from "./settings";
 
@@ -32,10 +34,46 @@ export const database = () =>
   once("database", () => {
     const { dataDir } = settings();
     mkdirSync(dataDir, { recursive: true });
-    return new DatabaseSync(path.join(dataDir, "resume-analyzer.db"), {
+    const db = new DatabaseSync(path.join(dataDir, "resume-analyzer.db"), {
       timeout: 5_000,
     });
+    db.exec(`
+      -- SQLite's default, set in case something changed it. A write-ahead log
+      -- would keep copies of deleted rows until it was next emptied.
+      PRAGMA journal_mode = DELETE;
+      -- Overwrites what is deleted. eraseDeletedRows() does the rest.
+      PRAGMA secure_delete = ON;
+      -- Keeps the copy that VACUUM makes from being written anywhere else.
+      PRAGMA temp_store = MEMORY;
+    `);
+    return db;
   });
+
+/**
+ * Makes sure that nothing deleted can still be read in the database's file, and
+ * returns whether it could. If not, it is tried again later.
+ *
+ * `secure_delete` alone isn't enough: when SQLite moves rows between pages, it
+ * can leave a copy in the unused part of a page, where a later deletion doesn't
+ * reach. It also does nothing about rows deleted before it was turned on. VACUUM
+ * builds the file again from the rows that are left. That takes a few
+ * milliseconds, because the database holds no Resumes.
+ */
+export async function eraseDeletedRows(): Promise<boolean> {
+  const db = database();
+  // One of Better Auth's transactions may be open on this connection.
+  for (let tries = 0; db.isTransaction && tries < 100; tries++) await sleep(20);
+  try {
+    db.exec("VACUUM");
+    return true;
+  } catch (error) {
+    console.error(
+      `Deleted rows could not be erased from the database yet (${errorCode(error)}).`,
+    );
+    keepTrying("erase-deleted-rows", eraseDeletedRows);
+    return false;
+  }
+}
 
 export function migrateAppTables() {
   const db = database();

@@ -4,7 +4,7 @@ Upload your resume PDF and see it the way an applicant tracking system (ATS) doe
 
 A resume that looks good on screen can come out scrambled once an ATS extracts its text. This project aims to show you what your PDF looks like after you upload it.
 
-**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. After signing up by emailed link, you can add a passkey in settings and sign in with that. You can't replace or delete a Resume yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
+**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. After signing up by emailed link, you can add a passkey in settings and sign in with that. You can replace or delete your Resume on the page that shows it, and delete your account in settings. The cleanup of forgotten Resumes isn't built yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
 
 The app is served under the path `/resumeanalyzer`, in development as well as in production.
 
@@ -54,6 +54,8 @@ docker compose pull && docker compose up --detach --no-build
 Data lives in the container's `/data` directory, on a Docker volume that survives restarts and upgrades. `docker compose down --volumes` deletes it. The app creates and upgrades its database there each time it starts.
 
 Resumes and their Analyses are in `/data/resumes`, apart from the database. Leave that directory out of any backup, so that deleting a Resume really removes it (ADR-0001). After a restore without it, the app forgets those Resumes as it starts, and Users can upload again.
+
+Deleting a Resume or an account removes its files at once and erases its records from the database file, not just from the tables. Starting the app erases anything that an earlier version left there. If a file can't be removed, the User is told, the log has an error, and the app tries again until it works. What this can't cover is the disk underneath: solid-state drives, file systems that copy on write, and snapshots of the volume can keep old blocks for a while. Encrypt the disk if that matters to you, and don't keep snapshots of the volume.
 
 Each upload is analysed in a process of its own that can use about 512 MB of memory, and at most two run at once. Allow about 1 GB for them on top of what the app itself uses. The limit itself is 1 GB each, because Node.js 24 sets aside 512 MB for compiled code and leaves nearly all of it unused.
 
@@ -107,13 +109,13 @@ The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows i
 
 Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them into `public/fixtures/` for the Sample Analysis and `tests/fixtures/` for the tests. Tests that need many small variations draw them with `tests/support/draw-resume.ts`, or with `tests/support/raw-pdf.ts` for what PDFKit can't draw.
 
-`analysis-runner/` analyses uploads in a separate process that is stopped if it takes 30 seconds or too much memory. That process gets no settings and can't read `DATA_DIR`. It runs `analysis/` and `analysis-runner/child.ts` as they are, without a build, so their imports need full file names, such as `./types.ts`. `resumes/` stores each User's Resume and its Analysis.
+`analysis-runner/` analyses uploads in a separate process that is stopped if it takes 30 seconds or too much memory, or if the User deletes their Resume or account in the meantime. That process gets no settings and can't read `DATA_DIR`. It runs `analysis/` and `analysis-runner/child.ts` as they are, without a build, so their imports need full file names, such as `./types.ts`. `resumes/` stores each User's Resume and its Analysis, replaces and deletes them, and knows which uploads are in progress. A Resume's id changes whenever its PDF does, so anything that changes or deletes one says which id it means.
 
 `tests/fixtures/crashes-parser.pdf` and `stalls-parser.pdf` really crash and stall PDF.js, so be careful where you open them.
 
 The privacy page, `app/privacy/page.tsx`, says what the app stores, who could see it and how it is removed. Update it in the same change as anything that makes it untrue.
 
-`accounts/` holds sign-in, passkeys and sessions, on top of [Better Auth](https://www.better-auth.com). `currentUser()` there returns the signed-in User. `server/` holds what features share: settings, the database and its migrations, email and rate limits.
+`accounts/` holds sign-in, passkeys and sessions, on top of [Better Auth](https://www.better-auth.com). `currentUser()` there returns the signed-in User, and `deleteAccount()` removes one. If you store something else about Users, give it a foreign key to `user(id)` that cascades, or delete it there too. `server/` holds what features share: settings, the database and its migrations, email and rate limits.
 
 The tests start their own copies of the app on free ports, each with a temporary data directory, so they can run beside each other and beside `npm run dev`. The outage notifier's tests load their fake inbox and clock from `tests/support/`, so its own code has no test mode. For the app, `TEST_SUPPORT_DIR` gives its copies a fake inbox and a clock that tests can move. The app refuses to start with it unless `PUBLIC_ORIGIN` is on localhost.
 

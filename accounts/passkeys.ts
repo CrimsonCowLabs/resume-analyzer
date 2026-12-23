@@ -7,10 +7,12 @@ import { isAPIError } from "better-auth/api";
 import { z } from "zod";
 import { currentUser, requireOwnOrigin } from ".";
 import { clientAddress } from "../server/client-address";
+import { eraseDeletedRows } from "../server/database";
 import { consumeLimits } from "../server/rate-limit";
 import { settings } from "../server/settings";
 import { auth, deleteExpiredRequests } from "./auth";
 import { cookieOnly } from "./cookie-only";
+import { inTurn } from "./in-turn";
 import { MAX_PASSKEY_NAME } from "./passkey-name";
 
 export type Passkey = { id: string; name: string; added: Date };
@@ -68,11 +70,14 @@ export async function finishPasskeySignIn(
   await requireOwnOrigin();
   const response = browserResponse.safeParse(input);
   if (!response.success) return "failed";
+  const headers = await cookieOnly();
   try {
-    await auth().api.verifyPasskeyAuthentication({
-      body: { response: response.data as unknown as AuthenticationResponseJSON },
-      headers: await cookieOnly(),
-    });
+    await inTurn(() =>
+      auth().api.verifyPasskeyAuthentication({
+        body: { response: response.data as unknown as AuthenticationResponseJSON },
+        headers,
+      }),
+    );
     return "signed-in";
   } catch (error) {
     if (!isAPIError(error)) throw error;
@@ -98,10 +103,11 @@ export async function startAddingPasskey(
   if (!passkeyName.safeParse(name).success) return "invalid-name";
   if (!(await allowPasskeyTry("add"))) return "rate-limited";
   await deleteExpiredRequests();
+  const headers = await cookieOnly();
   try {
-    return await auth().api.generatePasskeyRegistrationOptions({
-      headers: await cookieOnly(),
-    });
+    return await inTurn(() =>
+      auth().api.generatePasskeyRegistrationOptions({ headers }),
+    );
   } catch (error) {
     return addingProblem(error);
   }
@@ -116,11 +122,14 @@ export async function finishAddingPasskey(
   if (!parsedName.success) return "invalid-name";
   const response = browserResponse.safeParse(input);
   if (!response.success) return "failed";
+  const headers = await cookieOnly();
   try {
-    await auth().api.verifyPasskeyRegistration({
-      body: { name: parsedName.data, response: response.data },
-      headers: await cookieOnly(),
-    });
+    await inTurn(() =>
+      auth().api.verifyPasskeyRegistration({
+        body: { name: parsedName.data, response: response.data },
+        headers,
+      }),
+    );
     return "added";
   } catch (error) {
     return addingProblem(error);
@@ -164,6 +173,7 @@ export async function removePasskey(
   const headers = await cookieOnly();
   if (await isOwnPasskey(id)) {
     await auth().api.deletePasskey({ body: { id }, headers });
+    await eraseDeletedRows();
   }
   await auth().api.revokeOtherSessions({ headers });
   return "removed";

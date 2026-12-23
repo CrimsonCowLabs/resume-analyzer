@@ -6,7 +6,8 @@ import { MAX_PAGES } from "../../analysis";
 import { readAnalysis, resumeIdOf } from "../../resumes";
 import { BASE_PATH } from "../base-path";
 import { Results } from "../results/results";
-import { MAX_PDF_MB } from "./limits";
+import { DeleteResume } from "./delete-resume";
+import { Limits, NeedsJavaScript } from "./upload-notes";
 import styles from "./resume.module.css";
 import { UploadForm } from "./upload-form";
 
@@ -26,19 +27,16 @@ export default async function ResumePage() {
           came out and what went wrong. Only you can open it here. The{" "}
           <Link href="/privacy">privacy page</Link> says what we store.
         </p>
-        <ul id="limits">
-          <li>PDF files only</li>
-          <li>Up to {MAX_PDF_MB} MB</li>
-          <li>Up to {MAX_PAGES} pages</li>
-          <li>No password protection</li>
-        </ul>
+        <Limits />
         <UploadForm maxPages={MAX_PAGES} />
-        <noscript>
-          <p>Turn on JavaScript in your browser to upload your Resume.</p>
-        </noscript>
+        <NeedsJavaScript />
       </main>
     );
   }
+
+  const analysis = await readAnalysis(id);
+  // It has just been replaced or deleted, so look again.
+  if (!analysis) redirect("/resume");
 
   return (
     <main>
@@ -46,14 +44,14 @@ export default async function ResumePage() {
         <h1>Your Resume</h1>
         <p>
           This is what a Generic ATS would read from your PDF. It&rsquo;s saved,
-          so you can come back to it. You can have one Resume at a time, and
-          replacing or deleting it isn&rsquo;t possible yet.
+          so you can come back to it. You can have one Resume at a time.
         </p>
+        <div className={styles.buttons}>
+          <Link href="/resume/replace">Replace Resume</Link>
+          <DeleteResume id={id} />
+        </div>
       </div>
-      <Results
-        analysis={await readAnalysis(id)}
-        pdfUrl={`${BASE_PATH}/resume/${id}/pdf`}
-      />
+      <Results analysis={analysis} pdfUrl={`${BASE_PATH}/resume/${id}/pdf`} />
     </main>
   );
 }

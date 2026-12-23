@@ -18,9 +18,8 @@ export default function PrivacyPage() {
           rest of the website it is part of.
         </p>
         <p className={styles.notice}>
-          You can&rsquo;t replace or delete your Resume or delete your account
-          yet, and the 90-day cleanup isn&rsquo;t running. We&rsquo;re still
-          building these. This page describes how they will work.
+          The 90-day cleanup isn&rsquo;t running yet. We&rsquo;re still building it.
+          This page describes how it will work.
         </p>
       </div>
 
@@ -36,8 +35,9 @@ export default function PrivacyPage() {
             get the secret half.
           </li>
           <li>
-            <strong>One Resume.</strong> This is the PDF you upload. A new one
-            replaces it.
+            <strong>One Resume.</strong> This is the PDF you upload. When you
+            replace it, the old one is deleted as soon as the new one has been
+            analysed and saved.
           </li>
           <li>
             <strong>Its Analysis.</strong> This is what we read from your
@@ -67,7 +67,9 @@ export default function PrivacyPage() {
           by IP address, and uploads by account. We store a scrambled code for
           each, not the address or account itself. A code normally counts for an
           hour and is deleted the next time anyone asks for a link, adds or uses
-          a passkey, or uploads a PDF.
+          a passkey, or uploads a PDF. Deleting your account doesn&rsquo;t remove
+          these codes any sooner, because that would let someone get around the
+          limits.
         </p>
         <p>
           If something goes wrong, our server&rsquo;s logs can include your IP
@@ -76,8 +78,8 @@ export default function PrivacyPage() {
         <p>
           If you ask for a link and don&rsquo;t use it, or start adding a passkey
           and don&rsquo;t finish, we keep your email address with that request.
-          It is deleted when someone next uses a link or a passkey after yours
-          has expired.
+          It is deleted when you delete your account, or when someone next uses
+          a link or a passkey after yours has expired.
         </p>
       </section>
 
@@ -120,8 +122,9 @@ export default function PrivacyPage() {
         <h2 id="remove">How to remove it</h2>
         <h3>Delete your Resume</h3>
         <p>
-          You can delete your Resume whenever you like. The PDF and its Analysis
-          are removed immediately and permanently. Your account stays.
+          You can delete your Resume whenever you like, on the page that shows
+          it. The PDF and its Analysis are removed immediately and permanently.
+          Your account stays.
         </p>
         <h3>Remove a passkey</h3>
         <p>
@@ -131,9 +134,18 @@ export default function PrivacyPage() {
         </p>
         <h3>Delete your account</h3>
         <p>
-          This immediately and permanently removes your account, with your email
-          address, Resume, Analysis and passkeys, and signs you out everywhere.
-          It can&rsquo;t take back emails that Resend has already handled.
+          You can do this in your settings. It immediately and permanently
+          removes your account, with your email address, Resume, Analysis and
+          passkeys, and signs you out everywhere. It can&rsquo;t take back emails
+          that Resend has already handled.
+        </p>
+        <h3>What deleting can&rsquo;t reach</h3>
+        <p>
+          We remove your files and erase your details from our database. As with
+          anything deleted from a computer, someone who had our server&rsquo;s
+          disk and special tools might still find traces, until the space is used
+          again. If a file can&rsquo;t be removed straight away, we tell you and
+          keep trying until it is gone.
         </p>
         <h3>If you stop signing in</h3>
         <p>

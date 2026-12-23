@@ -11,6 +11,7 @@ import {
   submitPasskey,
   usePasskey,
 } from "./support/passkeys";
+import { lastPost, repeat } from "./support/requests";
 import { expectSignedIn, expectSignedOut, signIn } from "./support/sign-in";
 import {
   BASE_PATH,
@@ -270,38 +271,6 @@ test("adding a passkey needs a sign-in from the last day", async ({
   await signIn(page, app, "jo@example.com");
   await addPasskey(page, app, "Phone");
 });
-
-/** Waits for the next server action while `work` runs, and returns the last one. */
-async function lastPost(page: Page, work: () => Promise<void>) {
-  const posts: Request[] = [];
-  const record = (request: Request) => {
-    if (request.method() === "POST") posts.push(request);
-  };
-  page.on("request", record);
-  await work();
-  page.off("request", record);
-  return posts.at(-1)!;
-}
-
-/** Sends a request again, with some headers and part of its body changed. */
-async function repeat(
-  page: Page,
-  request: Request,
-  {
-    headers = {},
-    replace = ["", ""],
-  }: { headers?: Record<string, string>; replace?: [string, string] },
-) {
-  const original = Object.entries(await request.allHeaders()).filter(
-    ([name]) => !name.startsWith(":") && name !== "content-length",
-  );
-  const body = request.postDataBuffer()!.toString("latin1");
-  return page.request.post(request.url(), {
-    headers: { ...Object.fromEntries(original), ...headers },
-    data: Buffer.from(body.replace(...replace), "latin1"),
-    maxRedirects: 0,
-  });
-}
 
 test("what a passkey signs works once", async ({ page, app, device }) => {
   await signIn(page, app, "jo@example.com");

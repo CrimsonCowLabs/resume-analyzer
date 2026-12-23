@@ -4,6 +4,7 @@ import { startRegistration } from "@simplewebauthn/browser";
 import { useActionState, useId, useRef, useState } from "react";
 import { MAX_PASSKEY_NAME } from "../../accounts/passkey-name";
 import type { AddingProblem } from "../../accounts/passkeys";
+import { ConfirmDialog } from "../confirm-dialog";
 import {
   browserProblem,
   usePasskeySupport,
@@ -92,7 +93,6 @@ function PasskeyRow({
   const [renaming, setRenaming] = useState(false);
   const [renamed, setRenamed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
 
   const [, remove, removing] = useActionState(async () => {
     const form = new FormData();
@@ -142,27 +142,19 @@ function PasskeyRow({
           </div>
         </>
       )}
-      <dialog ref={dialog} aria-labelledby={titleId} className={styles.dialog}>
-        <form action={remove}>
-          <h3 id={titleId}>Remove &ldquo;{name}&rdquo;?</h3>
-          <p>
-            It will no longer sign you in. You&rsquo;ll also be signed out on
-            every device except this one, in case a lost one is still signed in.
-          </p>
-          <div className={styles.buttons}>
-            <button
-              type="button"
-              disabled={removing}
-              onClick={() => dialog.current?.close()}
-            >
-              Keep it
-            </button>
-            <button type="submit" disabled={removing} className={styles.danger}>
-              Remove passkey
-            </button>
-          </div>
-        </form>
-      </dialog>
+      <ConfirmDialog
+        ref={dialog}
+        title={`Remove “${name}”?`}
+        keep="Keep it"
+        confirm="Remove passkey"
+        action={remove}
+        pending={removing}
+      >
+        <p>
+          It will no longer sign you in. You&rsquo;ll also be signed out on every
+          device except this one, in case a lost one is still signed in.
+        </p>
+      </ConfirmDialog>
     </li>
   );
 }

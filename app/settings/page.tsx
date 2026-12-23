@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { currentUser } from "../../accounts";
+import { currentUser, signupsOpen } from "../../accounts";
 import { listPasskeys } from "../../accounts/passkeys";
+import { DeleteAccount } from "./delete-account";
 import { Passkeys } from "./passkeys";
 import styles from "./settings.module.css";
 
@@ -13,7 +14,8 @@ const day = new Intl.DateTimeFormat("en-GB", {
 });
 
 export default async function SettingsPage() {
-  if (!(await currentUser())) redirect("/sign-in");
+  const user = await currentUser();
+  if (!user) redirect("/sign-in");
   const passkeys = await listPasskeys();
 
   return (
@@ -25,6 +27,11 @@ export default async function SettingsPage() {
           name,
           added: day.format(added),
         }))}
+      />
+      <DeleteAccount
+        id={user.id}
+        email={user.email}
+        signupsOpen={signupsOpen()}
       />
     </main>
   );

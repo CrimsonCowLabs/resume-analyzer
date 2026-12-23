@@ -1,10 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { statSync } from "node:fs";
+import {
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import type { Analysis, ParsedProfile } from "../analysis";
-import { database } from "../server/database";
+import { database, eraseDeletedRows, transaction } from "../server/database";
+import { errorCode, keepTrying } from "../server/keep-trying";
+import { once } from "../server/once";
 import { settings } from "../server/settings";
+import { stopUpload, uploadStopped } from "./uploads";
 
 /**
  * An Analysis that may be from an older version. The first had no Parsed
@@ -22,8 +32,9 @@ export type SavedProfile = Pick<ParsedProfile, "contact"> & Partial<ParsedProfil
  * database only records which User it belongs to. That keeps everything a
  * Resume says out of the database, and so out of any backup of it.
  *
- * A Resume exists once the database has it. A directory without a record is left
- * over from an upload that didn't finish.
+ * A Resume exists for as long as the database has it. A directory without a
+ * record belongs to an upload that hasn't finished, or is left over from one that
+ * was cut off or from a Resume that has been replaced or deleted.
  */
 const inResumes = (...names: string[]) =>
   // Without the comment, the build takes these for files of the project's own.
@@ -39,26 +50,46 @@ export function resumeIdOf(userId: string): string | null {
   return row ? String(row.id) : null;
 }
 
-export async function readAnalysis(id: string): Promise<SavedAnalysis> {
-  const json = await readFile(analysisFile(id), "utf8");
+/** Returns null if the Resume has just been replaced or deleted. */
+export async function readAnalysis(id: string): Promise<SavedAnalysis | null> {
+  const json = await readIfCurrent(id, analysisFile(id));
+  if (json === null) return null;
   try {
-    return JSON.parse(json);
+    return JSON.parse(json.toString("utf8"));
   } catch {
     // The original error quotes the Analysis, and this one gets logged.
     throw new Error("A stored Analysis is damaged.");
   }
 }
 
-export const readResumePdf = (id: string) => readFile(pdfFile(id));
+/** Returns null if the Resume has just been replaced or deleted. */
+export const readResumePdf = (id: string) => readIfCurrent(id, pdfFile(id));
+
+/** The Resume can go while its file is being read, which isn't an error. */
+async function readIfCurrent(id: string, file: string): Promise<Buffer | null> {
+  const isCurrent = () =>
+    database().prepare("SELECT 1 FROM resume WHERE id = ?").get(id) !== undefined;
+  try {
+    const contents = await readFile(file);
+    return isCurrent() ? contents : null;
+  } catch (error) {
+    if (!isCurrent()) return null;
+    throw error;
+  }
+}
 
 /**
- * Saves a User's first Resume, completely or not at all. Returns false if they
- * have one already, which is left as it was.
+ * Saves a Resume in place of the one with the id `replaces`, or as the User's
+ * first if that is null. It happens completely or not at all. If that isn't what
+ * the User has by now, or their account has gone, nothing changes and the result
+ * is false. Afterwards, `hasLeftovers()` tells whether a file that is no longer
+ * wanted couldn't be removed yet.
  */
 export async function saveResume(
   userId: string,
   pdf: Uint8Array,
   analysis: Analysis,
+  replaces: string | null,
 ): Promise<boolean> {
   const id = randomUUID();
   // Flushed to the disk, so that a power cut can't leave a record without them.
@@ -68,16 +99,128 @@ export async function saveResume(
     await mkdir(inResumes(id), { recursive: true, mode: 0o700 });
     await writeFile(pdfFile(id), pdf, options);
     await writeFile(analysisFile(id), JSON.stringify(analysis), options);
-    const { changes } = database()
-      .prepare(
-        "INSERT INTO resume (id, user_id) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING",
-      )
-      .run(id, userId);
-    saved = changes === 1;
+    await flushDirectory(inResumes(id));
+    await flushDirectory(inResumes());
+    saved = record(userId, id, replaces);
     return saved;
   } finally {
-    if (!saved) await rm(inResumes(id), { recursive: true, force: true });
+    if (!saved) leftovers().set(id, userId);
+    else if (replaces) leftovers().set(replaces, userId);
+    await removeLeftovers(userId);
   }
+}
+
+/** The one step that makes a new Resume the User's own, and the old one not. */
+function record(userId: string, id: string, replaces: string | null): boolean {
+  const { changes } =
+    replaces === null
+      ? database()
+          .prepare(
+            `INSERT INTO resume (id, user_id) SELECT ?, id FROM user WHERE id = ?
+             ON CONFLICT (user_id) DO NOTHING`,
+          )
+          .run(id, userId)
+      : database()
+          .prepare("UPDATE resume SET id = ? WHERE user_id = ? AND id = ?")
+          .run(id, userId, replaces);
+  return changes === 1;
+}
+
+/** Writing a file doesn't make sure that its name in the directory lasts. */
+async function flushDirectory(directory: string) {
+  const handle = await open(directory);
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * "incomplete" means that nobody can open the Resume or account any more, but
+ * that something of it couldn't be removed from the disk yet. That is tried again
+ * later, and whenever the app starts.
+ */
+export type Deletion = "deleted" | "incomplete";
+
+/**
+ * Deletes the Resume with this id, and stops any upload that was replacing it. If
+ * the User has a different one by now, that is kept and the result is "changed".
+ */
+export async function deleteResume(
+  userId: string,
+  id: string,
+): Promise<Deletion | "changed"> {
+  const { changes } = database()
+    .prepare("DELETE FROM resume WHERE user_id = ? AND id = ?")
+    .run(userId, id);
+  if (changes === 1) {
+    leftovers().set(id, userId);
+    stopUpload(userId);
+  } else if (resumeIdOf(userId)) {
+    return "changed";
+  } else if (leftovers().has(id)) {
+    // Already deleted, perhaps in another tab, but not completely. Since a
+    // restart, nothing says whose it was.
+    leftovers().set(id, userId);
+  }
+  return finishDeleting(userId);
+}
+
+/**
+ * Deletes a User with their Resume. `deleteRecords` must delete everything else
+ * that the database has about them, and must not wait for anything. If it throws,
+ * nothing is deleted.
+ */
+export async function deleteWithResume(
+  userId: string,
+  deleteRecords: () => void,
+): Promise<Deletion> {
+  const id = transaction(() => {
+    const current = resumeIdOf(userId);
+    deleteRecords();
+    return current;
+  });
+  if (id) leftovers().set(id, userId);
+  stopUpload(userId);
+  return finishDeleting(userId);
+}
+
+/** Never throws, because by now the deletion can't be undone. */
+async function finishDeleting(userId: string): Promise<Deletion> {
+  await uploadStopped(userId);
+  await removeLeftovers(userId);
+  const erased = await eraseDeletedRows();
+  return erased && !hasLeftovers(userId) ? "deleted" : "incomplete";
+}
+
+/** Directories that are to be removed, and whose they were, if that is known. */
+const leftovers = () => once("leftovers", () => new Map<string, string | null>());
+
+/** Whether a User's files couldn't be removed yet. That is tried again later. */
+export const hasLeftovers = (userId: string) =>
+  [...leftovers().values()].includes(userId);
+
+/**
+ * Removes one User's leftovers, or everyone's, and returns whether there are none
+ * left at all. What fails is tried again later.
+ */
+async function removeLeftovers(userId?: string): Promise<boolean> {
+  let failed = false;
+  for (const [id, owner] of [...leftovers()]) {
+    if (userId !== undefined && owner !== userId) continue;
+    try {
+      await rm(inResumes(id), { recursive: true, force: true });
+      leftovers().delete(id);
+    } catch (error) {
+      failed = true;
+      console.error(
+        `The files of a Resume could not be removed yet (${errorCode(error)}).`,
+      );
+    }
+  }
+  if (failed) keepTrying("remove-leftovers", () => removeLeftovers());
+  return leftovers().size === 0;
 }
 
 /**
@@ -86,18 +229,21 @@ export async function saveResume(
  */
 export async function cleanUpResumes() {
   await mkdir(inResumes(), { recursive: true, mode: 0o700 });
-  const leftovers = new Set(await readdir(inResumes()));
+  const found = new Set(await readdir(inResumes()));
   for (const row of database().prepare("SELECT id FROM resume").all()) {
     const id = String(row.id);
-    if (existsSync(pdfFile(id)) && existsSync(analysisFile(id))) {
-      leftovers.delete(id);
+    if (exists(pdfFile(id)) && exists(analysisFile(id))) {
+      found.delete(id);
     } else {
       // Such as after restoring a backup, which holds no Resumes. The User can
       // then upload again.
       database().prepare("DELETE FROM resume WHERE id = ?").run(id);
     }
   }
-  for (const leftover of leftovers) {
-    await rm(inResumes(leftover), { recursive: true, force: true });
-  }
+  for (const id of found) leftovers().set(id, null);
+  await removeLeftovers();
 }
+
+/** Throws if it can't tell, because a Resume that seems missing is deleted. */
+const exists = (file: string) =>
+  statSync(file, { throwIfNoEntry: false }) !== undefined;

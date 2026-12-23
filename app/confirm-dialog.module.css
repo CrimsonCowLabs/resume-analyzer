@@ -1,0 +1,60 @@
+.dialog {
+  max-width: min(28rem, calc(100vw - 2.5rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(22 33 31 / 60%);
+}
+
+.dialog h2 {
+  font-size: 1.25rem;
+}
+
+.dialog form,
+.text {
+  display: grid;
+  gap: 1rem;
+}
+
+.text ul {
+  padding-left: 1.25rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dialog .buttons button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--link);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dialog .buttons .danger {
+  border-color: var(--critical);
+  background: var(--critical);
+  color: var(--paper);
+}
+
+.dialog .buttons button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.problem {
+  color: var(--critical);
+}

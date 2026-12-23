@@ -1,8 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { signOut } from "../../accounts";
+import { deleteAccount } from "../../accounts/delete-account";
 import {
   finishAddingPasskey,
   removePasskey,
@@ -45,4 +46,22 @@ export async function removePasskeyAction(form: FormData) {
 export async function signInAgainAction() {
   await signOut();
   redirect("/sign-in");
+}
+
+/** Takes the id of the account that the User was asked about. */
+export async function deleteAccountAction(
+  form: FormData,
+): Promise<"other-account" | "failed"> {
+  const result = await deleteAccount(text(form, "account")).catch(
+    (error: unknown) => {
+      console.error("An account could not be deleted:", error);
+      return "failed" as const;
+    },
+  );
+  if (result === "signed-out") redirect("/sign-in");
+  if (result === "other-account" || result === "failed") return result;
+  redirect(
+    result === "deleted" ? "/account-deleted" : "/account-deleted?incomplete",
+    RedirectType.replace,
+  );
 }

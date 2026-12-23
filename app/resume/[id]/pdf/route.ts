@@ -11,10 +11,10 @@ export async function GET(
 ): Promise<Response> {
   const user = await currentUser();
   const id = user && resumeIdOf(user.id);
-  if (!id || id !== (await params).id) {
-    return new Response("Not found", { status: 404, headers });
-  }
-  return new Response(new Uint8Array(await readResumePdf(id)), {
+  const isOwn = id && id === (await params).id;
+  const pdf = isOwn ? await readResumePdf(id) : null;
+  if (!pdf) return new Response("Not found", { status: 404, headers });
+  return new Response(new Uint8Array(pdf), {
     headers: {
       ...headers,
       "Content-Type": "application/pdf",

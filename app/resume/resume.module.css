@@ -23,6 +23,35 @@
   max-width: 42rem;
 }
 
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.buttons > a,
+.buttons > button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--link);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.buttons > button {
+  border-color: var(--critical);
+  color: var(--critical);
+}
+
+.buttons > button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .form {
   display: grid;
   justify-items: start;

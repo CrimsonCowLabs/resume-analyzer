@@ -8,6 +8,7 @@ import { consumeLimits } from "../server/rate-limit";
 import { settings } from "../server/settings";
 import { auth, deleteExpiredRequests } from "./auth";
 import { cookieOnly } from "./cookie-only";
+import { inTurn } from "./in-turn";
 
 export type User = { id: string; email: string };
 
@@ -72,10 +73,9 @@ export async function completeSignIn(
   await deleteExpiredRequests();
   try {
     // No headers, so that the session doesn't record the visitor's browser.
-    await auth().api.magicLinkVerify({
-      query: { token },
-      headers: new Headers(),
-    });
+    await inTurn(() =>
+      auth().api.magicLinkVerify({ query: { token }, headers: new Headers() }),
+    );
     return "signed-in";
   } catch (error) {
     // Better Auth reports a refusal as a redirect with the reason in it.
