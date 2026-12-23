@@ -98,6 +98,8 @@ The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows i
 
 Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them into `public/fixtures/` for the Sample Analysis and `tests/fixtures/` for the tests.
 
+The privacy page, `app/privacy/page.tsx`, says what the app stores, who could see it and how it is removed. Update it in the same change as anything that makes it untrue.
+
 `accounts/` holds sign-in and sessions, on top of [Better Auth](https://www.better-auth.com). `currentUser()` there returns the signed-in User. `server/` holds what features share: settings, the database and its migrations, email and rate limits.
 
 The tests start their own copies of the app on free ports, each with a temporary data directory, so they can run beside each other and beside `npm run dev`. The outage notifier's tests load their fake inbox and clock from `tests/support/`, so its own code has no test mode. For the app, `TEST_SUPPORT_DIR` gives its copies a fake inbox and a clock that tests can move. The app refuses to start with it unless `PUBLIC_ORIGIN` is on localhost.

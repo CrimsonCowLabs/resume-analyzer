@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, signupsOpen } from "../../accounts";
 import { RequestLinkForm } from "./request-link-form";
@@ -25,6 +26,10 @@ export default async function SignInPage() {
           accounts. If you already have one, you can still sign in.
         </p>
       )}
+      <p>
+        Before you give us your email address, you can read{" "}
+        <Link href="/privacy">what we store and who could see it</Link>.
+      </p>
       <RequestLinkForm signupsOpen={open} />
     </main>
   );

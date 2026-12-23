@@ -25,6 +25,7 @@ test.describe("base path", { tag: "@image" }, () => {
   for (const [name, path, status] of [
     ["the landing page", BASE_PATH, 200],
     ["the Sample Analysis", `${BASE_PATH}/sample`, 200],
+    ["the privacy page", `${BASE_PATH}/privacy`, 200],
     ["the sign-in page", `${BASE_PATH}/sign-in`, 200],
     ["the magic link page", `${BASE_PATH}/sign-in/link`, 200],
     ["an unknown page", `${BASE_PATH}/no-such-page`, 404],

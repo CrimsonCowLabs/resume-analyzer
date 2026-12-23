@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { AccountNav } from "./account-nav";
@@ -28,6 +29,7 @@ export default async function RootLayout({
         {children}
         <footer className="site-footer">
           <p>No analytics. No tracking.</p>
+          <Link href="/privacy">Privacy</Link>
           <a href="https://github.com/CrimsonCowLabs/resume-analyzer">
             Source code on GitHub
           </a>
