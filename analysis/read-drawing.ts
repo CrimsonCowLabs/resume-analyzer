@@ -243,15 +243,13 @@ export function readDrawing(
   // The rest of the text state is kept as PDF.js's getTextContent does, down to
   // what it skips, so that each letter can be found in what that returns.
   const advance = (along: number) => {
+    if (along === 0) return;
     const isVertical = state.font?.vertical === true;
-    state.textMatrix = multiply(state.textMatrix, [
-      1,
-      0,
-      0,
-      1,
-      isVertical ? 0 : along * state.horizontalScale,
-      isVertical ? along : 0,
-    ]);
+    const right = isVertical ? 0 : along * state.horizontalScale;
+    const up = isVertical ? along : 0;
+    // The same as multiplying with a move, which is too slow for every letter.
+    const [a, b, c, d, x, y] = state.textMatrix;
+    state.textMatrix = [a, b, c, d, a * right + c * up + x, b * right + d * up + y];
   };
 
   const showText = (parts: (PdfJsGlyph | number | null)[]) => {
@@ -260,6 +258,14 @@ export function readDrawing(
     const isVertical = font.vertical === true;
     const direction = isVertical ? -1 : 1;
     const unit = (font.fontMatrix?.[0] ?? 0.001) * fontSize;
+    const size: Matrix = [
+      fontSize * state.horizontalScale,
+      0,
+      0,
+      fontSize,
+      0,
+      state.rise,
+    ];
 
     let follows = false;
     for (const part of parts) {
@@ -285,11 +291,7 @@ export function readDrawing(
         drawnFont.showsCodes = false;
       }
 
-      const placed = multiply(
-        multiply(state.matrix, state.textMatrix),
-        [fontSize * state.horizontalScale, 0, 0, fontSize, 0, state.rise],
-      );
-      const [a, b, c, d, x, y] = placed;
+      const [a, b, c, d, x, y] = multiply(multiply(state.matrix, state.textMatrix), size);
       const high = Math.hypot(c, d);
       const wide = Math.hypot(a, b);
       if (isOnPage(x, y, width, isVertical)) {
