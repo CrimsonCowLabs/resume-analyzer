@@ -98,3 +98,9 @@
   background: var(--paper);
   border-left: 4px solid var(--link);
 }
+
+.outdated {
+  padding: 1rem 1.25rem;
+  background: var(--paper);
+  border-left: 4px solid var(--critical);
+}

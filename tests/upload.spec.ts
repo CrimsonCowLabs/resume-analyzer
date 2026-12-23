@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -258,7 +258,7 @@ test("Findings about work and a resume in another language can be saved", async 
   await expect(spanish.getByRole("tabpanel")).toContainText("Experiencia");
 });
 
-test("an Analysis from before the Parsed Profile still opens", async ({
+test("an Analysis from before the Parsed Profile still opens if it can't be made again", async ({
   page,
   app,
 }) => {
@@ -269,6 +269,7 @@ test("an Analysis from before the Parsed Profile still opens", async ({
   const file = path.join(app.dataDir, "resumes", saved!, "analysis.json");
   const analysis = JSON.parse(readFileSync(file, "utf8"));
   delete analysis.seemsEnglish;
+  await copyFile(fixture("damaged"), path.join(path.dirname(file), "resume.pdf"));
 
   // The next version had only contact details in it.
   const { contact } = analysis.parsedProfile;
@@ -277,6 +278,7 @@ test("an Analysis from before the Parsed Profile still opens", async ({
     JSON.stringify({ ...analysis, parsedProfile: { contact }, rulesVersion: 2 }),
   );
   await page.reload();
+  await expect(page.getByText("This Analysis may be out of date.")).toBeVisible();
   await page.getByRole("tab", { name: "Parsed Profile" }).click();
   await expect(page.getByRole("tabpanel")).toContainText("Found Jo Sample");
   await expect(page.getByRole("tabpanel")).toContainText(

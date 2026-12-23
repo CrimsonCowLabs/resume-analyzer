@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { currentUser } from "../../accounts";
 import { MAX_PAGES } from "../../analysis";
 import { readAnalysis, resumeIdOf } from "../../resumes";
+import { freshnessOf } from "../../resumes/refresh";
 import { BASE_PATH } from "../base-path";
 import { Results } from "../results/results";
+import { AnalysisRefresh } from "./analysis-refresh";
 import { DeleteResume } from "./delete-resume";
 import { Limits, NeedsJavaScript } from "./upload-notes";
 import styles from "./resume.module.css";
@@ -50,6 +52,11 @@ export default async function ResumePage() {
           <Link href="/resume/replace">Replace Resume</Link>
           <DeleteResume id={id} />
         </div>
+        <AnalysisRefresh
+          key={id}
+          id={id}
+          freshness={await freshnessOf(user.id, id, analysis)}
+        />
       </div>
       <Results analysis={analysis} pdfUrl={`${BASE_PATH}/resume/${id}/pdf`} />
     </main>

@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["node_modules/pdfjs-dist/cmaps/**"],
     // Run as they are, in a process of their own.
-    "/resume/upload": [
+    "/resume/{upload,refresh}": [
       "analysis/**",
       "analysis-runner/child.ts",
       "analysis-runner/stop-when-out-of-memory.ts",

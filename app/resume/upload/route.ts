@@ -6,9 +6,11 @@ import {
   type Failure,
 } from "../../../analysis-runner";
 import { hasLeftovers, resumeIdOf, saveResume } from "../../../resumes";
+import { refreshes, stopRefresh } from "../../../resumes/refreshes";
 import { isUploading, startUpload } from "../../../resumes/uploads";
 import { consumeLimits } from "../../../server/rate-limit";
 import { settings } from "../../../server/settings";
+import { answerHeaders, slowAnswer } from "../../../server/slow-answer";
 import { MAX_PDF_BYTES } from "../limits";
 
 export type UploadProblem =
@@ -32,8 +34,7 @@ export type UploadAnswer = { problem?: UploadProblem; leftovers?: true };
 /**
  * Takes a PDF as the whole body of the request, so its name is never sent. The
  * response starts once the PDF has arrived and ends once it has been analysed
- * and saved. That tells the browser how far it has got, and the proxy that the
- * app hasn't stopped responding.
+ * and saved. That tells the browser how far it has got.
  *
  * `?replaces=` gives the id of the Resume that the User agreed to replace. The
  * upload is refused unless that is the one they have, or if they have one and
@@ -48,7 +49,8 @@ export async function POST(request: Request): Promise<Response> {
     return refuse(409, replaces === null ? "already-has-one" : "changed");
   }
   if (isUploading(user.id)) return refuse(409, "already-uploading");
-  if (analysisIsBusy()) return refuse(503, "busy");
+  // A new Analysis of their old Resume gives up its place for this.
+  if (analysisIsBusy() && !refreshes().has(user.id)) return refuse(503, "busy");
 
   const { uploadsPerUser, uploadsWindowMinutes } = settings();
   const allowed = consumeLimits([
@@ -74,24 +76,7 @@ export async function POST(request: Request): Promise<Response> {
   const answer = analyseAndSave(user.id, pdf, replaces, upload.signal).finally(
     upload.end,
   );
-  return new Response(
-    new ReadableStream<Uint8Array>({
-      async start(controller) {
-        const send = (text: string) =>
-          controller.enqueue(new TextEncoder().encode(text));
-        // Nothing is sent before the first byte. JSON may start with a space.
-        send(" ");
-        const json = JSON.stringify(await answer);
-        try {
-          send(json);
-          controller.close();
-        } catch {
-          // The User has left the page.
-        }
-      },
-    }),
-    { headers },
-  );
+  return slowAnswer(answer);
 }
 
 async function analyseAndSave(
@@ -101,6 +86,9 @@ async function analyseAndSave(
   signal: AbortSignal,
 ): Promise<UploadAnswer> {
   try {
+    // It would be for a Resume that is about to go. None can start until this
+    // upload has ended.
+    await stopRefresh(userId);
     const result = await runAnalysis(pdf, signal);
     if (!result.ok) return { problem: result.reason };
     const saved = await saveResume(userId, pdf, result.analysis, replaces);
@@ -140,12 +128,8 @@ async function readBody(
   }
 }
 
-const headers = {
-  "Content-Type": "application/json",
-  // Also stops proxies from holding back the start of the response.
-  "Cache-Control": "no-store, no-transform",
-  "X-Content-Type-Options": "nosniff",
-};
-
 const refuse = (status: number, problem: UploadProblem) =>
-  Response.json({ problem } satisfies UploadAnswer, { status, headers });
+  Response.json({ problem } satisfies UploadAnswer, {
+    status,
+    headers: answerHeaders,
+  });

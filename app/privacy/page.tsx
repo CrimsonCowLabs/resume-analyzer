@@ -53,7 +53,13 @@ export default function PrivacyPage() {
         <p>
           Your Resume is uploaded to us, then stored and analysed on our server.
           That is how you can come back to it from any device. We don&rsquo;t
-          keep a PDF that we couldn&rsquo;t analyse.
+          keep a PDF that we couldn&rsquo;t analyse when you uploaded it.
+        </p>
+        <p>
+          If our rules have improved since your last visit, opening your Analysis
+          makes us analyse your stored Resume again. The new Analysis takes the
+          place of the old one. If that fails, we keep both your Resume and the
+          old Analysis, and count the tries so that we can stop.
         </p>
         <p>
           Signing in sets one cookie, which keeps you signed in for up to 30

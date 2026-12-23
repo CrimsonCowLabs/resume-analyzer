@@ -19,6 +19,12 @@ export function Results({
 }) {
   const { findings, extractedText, parsedProfile, pages, seemsEnglish } = analysis;
   const [selected, setSelected] = useState<number | null>(null);
+  const [shown, setShown] = useState(analysis);
+  if (shown !== analysis) {
+    // It has been made again, so the same number may be another Finding.
+    setShown(analysis);
+    setSelected(null);
+  }
   const finding = selected === null ? undefined : findings[selected];
 
   return (
@@ -60,7 +66,8 @@ export function Results({
         ]}
       />
       <PdfViewer
-        key={pdfUrl}
+        // Drawing starts again only if the pages aren't what they were.
+        key={JSON.stringify([pdfUrl, pages])}
         url={pdfUrl}
         pages={pages}
         highlight={

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { statSync } from "node:fs";
+import { renameSync, statSync } from "node:fs";
 import {
   mkdir,
   open,
@@ -14,6 +14,7 @@ import { database, eraseDeletedRows, transaction } from "../server/database";
 import { errorCode, keepTrying } from "../server/keep-trying";
 import { once } from "../server/once";
 import { settings } from "../server/settings";
+import { stopRefresh } from "./refreshes";
 import { stopUpload, uploadStopped } from "./uploads";
 
 /**
@@ -28,9 +29,10 @@ export type SavedAnalysis = Omit<Analysis, "parsedProfile" | "seemsEnglish"> &
 export type SavedProfile = Pick<ParsedProfile, "contact"> & Partial<ParsedProfile>;
 
 /**
- * Each Resume has a directory of its own, holding the PDF and its Analysis. The
- * database only records which User it belongs to. That keeps everything a
- * Resume says out of the database, and so out of any backup of it.
+ * Each Resume has a directory of its own, holding the PDF, its Analysis and how
+ * often newer rules have been tried on it. The database only records which User it
+ * belongs to. That keeps everything a Resume says out of the database, and so out
+ * of any backup of it.
  *
  * A Resume exists for as long as the database has it. A directory without a
  * record belongs to an upload that hasn't finished, or is left over from one that
@@ -41,6 +43,8 @@ const inResumes = (...names: string[]) =>
   path.join(/* turbopackIgnore: true */ settings().dataDir, "resumes", ...names);
 const pdfFile = (id: string) => inResumes(id, "resume.pdf");
 const analysisFile = (id: string) => inResumes(id, "analysis.json");
+const unfinishedFile = (id: string) => inResumes(id, "analysis.json.new");
+const triesFile = (id: string) => inResumes(id, "tries.json");
 
 /** The id of a User's Resume, or null. It changes whenever the PDF does. */
 export function resumeIdOf(userId: string): string | null {
@@ -78,6 +82,9 @@ async function readIfCurrent(id: string, file: string): Promise<Buffer | null> {
   }
 }
 
+// Flushed to the disk, so that a power cut can't leave a record without its files.
+const privateFile = { mode: 0o600, flush: true };
+
 /**
  * Saves a Resume in place of the one with the id `replaces`, or as the User's
  * first if that is null. It happens completely or not at all. If that isn't what
@@ -92,13 +99,11 @@ export async function saveResume(
   replaces: string | null,
 ): Promise<boolean> {
   const id = randomUUID();
-  // Flushed to the disk, so that a power cut can't leave a record without them.
-  const options = { mode: 0o600, flush: true };
   let saved = false;
   try {
     await mkdir(inResumes(id), { recursive: true, mode: 0o700 });
-    await writeFile(pdfFile(id), pdf, options);
-    await writeFile(analysisFile(id), JSON.stringify(analysis), options);
+    await writeFile(pdfFile(id), pdf, privateFile);
+    await writeFile(analysisFile(id), JSON.stringify(analysis), privateFile);
     await flushDirectory(inResumes(id));
     await flushDirectory(inResumes());
     saved = record(userId, id, replaces);
@@ -109,6 +114,48 @@ export async function saveResume(
     await removeLeftovers(userId);
   }
 }
+
+/**
+ * Saves a new Analysis of the Resume with this id over the old one. It happens
+ * completely or not at all. If that isn't the User's Resume any more, nothing
+ * changes and the result is false.
+ */
+export async function saveAnalysis(
+  userId: string,
+  id: string,
+  analysis: Analysis,
+): Promise<boolean> {
+  // In the Resume's own directory, so that it goes when the Resume does.
+  const unfinished = unfinishedFile(id);
+  try {
+    await writeFile(unfinished, JSON.stringify(analysis), privateFile);
+    if (resumeIdOf(userId) !== id) return false;
+    // Nothing can be deleted between that check and this.
+    renameSync(unfinished, analysisFile(id));
+    await flushDirectory(inResumes(id));
+    return true;
+  } catch (error) {
+    if (resumeIdOf(userId) !== id) return false;
+    throw error;
+  } finally {
+    await rm(unfinished, { force: true }).catch(() => {});
+  }
+}
+
+/** How often this version of the rules has been tried on a stored Resume. */
+export async function readTries(id: string, rulesVersion: number): Promise<number> {
+  try {
+    const tries = JSON.parse(await readFile(triesFile(id), "utf8"));
+    return tries.rulesVersion === rulesVersion ? Number(tries.count) : 0;
+  } catch {
+    // There have been none, or a sudden stop cut the file off.
+    return 0;
+  }
+}
+
+/** Kept beside the Resume, so that it goes when the Resume does. */
+export const writeTries = (id: string, rulesVersion: number, count: number) =>
+  writeFile(triesFile(id), JSON.stringify({ rulesVersion, count }), privateFile);
 
 /** The one step that makes a new Resume the User's own, and the old one not. */
 function record(userId: string, id: string, replaces: string | null): boolean {
@@ -144,8 +191,9 @@ async function flushDirectory(directory: string) {
 export type Deletion = "deleted" | "incomplete";
 
 /**
- * Deletes the Resume with this id, and stops any upload that was replacing it. If
- * the User has a different one by now, that is kept and the result is "changed".
+ * Deletes the Resume with this id, and stops any upload that was replacing it and
+ * any new Analysis of it. If the User has a different one by now, that is kept and
+ * the result is "changed".
  */
 export async function deleteResume(
   userId: string,
@@ -188,7 +236,7 @@ export async function deleteWithResume(
 
 /** Never throws, because by now the deletion can't be undone. */
 async function finishDeleting(userId: string): Promise<Deletion> {
-  await uploadStopped(userId);
+  await Promise.all([uploadStopped(userId), stopRefresh(userId)]);
   await removeLeftovers(userId);
   const erased = await eraseDeletedRows();
   return erased && !hasLeftovers(userId) ? "deleted" : "incomplete";
@@ -234,6 +282,8 @@ export async function cleanUpResumes() {
     const id = String(row.id);
     if (exists(pdfFile(id)) && exists(analysisFile(id))) {
       found.delete(id);
+      // If this fails, the next new Analysis or a deletion still removes it.
+      await rm(unfinishedFile(id), { force: true }).catch(() => {});
     } else {
       // Such as after restoring a backup, which holds no Resumes. The User can
       // then upload again.
