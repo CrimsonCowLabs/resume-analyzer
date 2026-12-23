@@ -119,7 +119,7 @@ test.describe("email", () => {
   test("and phone are uncertain when only a reference has them", async () => {
     const analysis = await analysisWith({
       contact: ["Springfield, Illinois"],
-      body: ["References", "Sam Example", "sam@example.com", "555-010-0142"],
+      body: ["Skills", "Forklift", "References", "Sam Example", "sam@example.com", "555-010-0142"],
     });
 
     expect(analysis.parsedProfile.contact).toMatchObject({
@@ -225,7 +225,7 @@ test.describe("phone", () => {
     test(`doesn't take "${line}" for one`, async () => {
       const analysis = await analysisWith({
         contact: ["jo@example.com", line],
-        body: ["Experience", "Warehouse Lead", line],
+        body: ["Experience", "Warehouse Lead, Example Goods, 2016 to 2019", "Interests", line],
       });
 
       expect(analysis.parsedProfile.contact.phone).toEqual(missing);
@@ -272,7 +272,7 @@ test.describe("phone", () => {
 
   test("points to one that is only behind a link, and reports it once", async () => {
     const analysis = await analysisOfDrawing((doc) => {
-      drawResume(doc, { contact: ["jo@example.com"], body: [] });
+      drawResume(doc, { contact: ["jo@example.com"] });
       doc.text("Call me", { link: "tel:+15550100199" });
     });
 
@@ -449,7 +449,7 @@ test.describe("location", () => {
   test("is missing when only an employer has one", async () => {
     const analysis = await analysisWith({
       contact: ["(555) 010-0199", "jo@example.com"],
-      body: ["Reliable, Friendly", "Experience", "Lead", "Springfield, IL"],
+      body: ["Reliable, Friendly", "Experience", "Lead", "Springfield, IL", "2016 - 2019"],
     });
 
     expect(analysis.parsedProfile.contact.location).toEqual(missing);
@@ -537,7 +537,7 @@ test.describe("a link whose address isn't written out", () => {
 
   const withLinks = (...links: [text: string, url: string][]) =>
     analysisOfDrawing((doc) => {
-      drawResume(doc, { body: [] });
+      drawResume(doc, {});
       for (const [text, link] of links) doc.text(text, { link });
     });
 

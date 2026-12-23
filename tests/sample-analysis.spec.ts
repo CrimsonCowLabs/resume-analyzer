@@ -90,10 +90,8 @@ test.describe("Sample Analysis", { tag: "@image" }, () => {
     await page.goto(SAMPLE);
     await page.getByRole("tab", { name: "Parsed Profile" }).click();
 
-    const panel = page.getByRole("tabpanel", { name: "Parsed Profile" });
-    await expect(
-      panel.getByRole("heading", { name: "Contact details" }),
-    ).toBeVisible();
+    const panel = page.getByRole("region", { name: "Contact details" });
+    await expect(panel).toBeVisible();
     await expect(panel.getByRole("term")).toHaveText([
       "Name",
       "Email",
@@ -107,6 +105,50 @@ test.describe("Sample Analysis", { tag: "@image" }, () => {
       "Found (555) 010-0199",
       "Found Springfield, Illinois",
       "Missing",
+    ]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+  });
+
+  test("shows work, education and skills in the Parsed Profile", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(SAMPLE);
+    await page.getByRole("tab", { name: "Parsed Profile" }).click();
+
+    const work = page.getByRole("region", { name: "Work" });
+    await expect(work.getByRole("heading", { level: 3 })).toHaveText([
+      "Job 1 of 2",
+      "Job 2 of 2",
+    ]);
+    await expect(work.getByRole("definition")).toHaveText([
+      "Found Warehouse Lead",
+      "Found Example Goods",
+      "Found March 2019",
+      "Found June 2023",
+      /^Found Ran a team of 12 .* forklift safety$/s,
+      "Found Stock Assistant",
+      "Found Sample Stores",
+      "Found May 2016",
+      "Found February 2019",
+      /^Found Counted and recorded .* three suppliers$/s,
+    ]);
+    await expect(
+      page.getByRole("region", { name: "Education" }).getByRole("definition"),
+    ).toHaveText([
+      "Found Placeholder College",
+      "Found Diploma in Logistics",
+      "Found 2014 to 2016",
+    ]);
+    await expect(
+      page.getByRole("region", { name: "Skills" }).getByRole("listitem"),
+    ).toHaveText([
+      "Found Scheduling",
+      "Found Forklift",
+      "Found Stock control",
+      "Found Spreadsheets",
     ]);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

@@ -27,6 +27,8 @@ export type TextRun = {
   page: number;
   region: Region;
   fontSize: number;
+  /** The same number for text in the same font. */
+  font: number;
   /** Whether the PDF marks it as outside the content, like a page header. */
   isArtifact: boolean;
 };
@@ -113,6 +115,8 @@ async function readPage(page: PDFPageProxy) {
 function toText(rawPages: RawPage[]): Pick<ParsedPdf, "text" | "runs"> {
   let text = "";
   const runs: TextRun[] = [];
+  // PDF.js's own names for fonts differ each time, so number them instead.
+  const fonts = new Map<string, number>();
   for (const [index, { items, viewport }] of rawPages.entries()) {
     if (index > 0) text += "\n";
     const marks: (string | null)[] = [];
@@ -124,12 +128,15 @@ function toText(rawPages: RawPage[]): Pick<ParsedPdf, "text" | "runs"> {
         continue;
       }
       if (item.str.trim() !== "") {
+        const font = fonts.get(item.fontName) ?? fonts.size;
+        fonts.set(item.fontName, font);
         runs.push({
           start: text.length,
           end: text.length + item.str.length,
           page: index + 1,
           region: toRegion(textCorners(item), viewport),
           fontSize: item.height,
+          font,
           isArtifact: marks.includes("Artifact"),
         });
       }

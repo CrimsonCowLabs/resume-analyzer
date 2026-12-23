@@ -14,6 +14,8 @@ const findingTypes: Each<FindingType> = {
   "no-email": "no-email",
   "no-phone": "no-phone",
   "no-name": "no-name",
+  "no-section-heading": "no-section-heading",
+  "job-dates": "job-dates",
   "link-not-written-out": "link-not-written-out",
   "contact-in-margin": "contact-in-margin",
 };
@@ -79,6 +81,20 @@ const parsedProfile = z.strictObject({
     location: field,
     links: z.array(knownField),
   }),
+  work: z.array(
+    z.strictObject({
+      title: field,
+      employer: field,
+      startDate: field,
+      endDate: field,
+      description: field,
+    }),
+  ),
+  education: z.array(
+    z.strictObject({ school: field, degree: field, dates: field }),
+  ),
+  skills: z.array(knownField),
+  otherSections: z.array(z.strictObject({ heading: z.string(), text: field })),
 });
 
 const analysisResult = z.discriminatedUnion("ok", [
@@ -93,6 +109,7 @@ const analysisResult = z.discriminatedUnion("ok", [
         }),
       ),
       extractedText: z.string(),
+      seemsEnglish: z.boolean(),
       parsedProfile,
       findings: z.array(finding),
     }),

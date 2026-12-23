@@ -24,7 +24,7 @@ export function Findings({
       <div className={styles.clean}>
         <h2>No problems found</h2>
         <p>
-          This resume passed every check we run. That&rsquo;s a good sign, not a
+          This resume passed every check we made. That&rsquo;s a good sign, not a
           guarantee, because each ATS reads resumes a little differently.
         </p>
       </div>

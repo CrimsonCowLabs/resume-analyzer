@@ -122,7 +122,9 @@ test("the Parsed Profile marks uncertain fields, and links in it can't be clicke
   ]);
   await page.getByRole("tab", { name: "Parsed Profile" }).click();
   const panel = page.getByRole("tabpanel");
-  await expect(panel.getByRole("definition")).toHaveText([
+  await expect(
+    page.getByRole("region", { name: "Contact details" }).getByRole("definition"),
+  ).toHaveText([
     "Found Jo Sample",
     /^Uncertain jo @example\.com It has a space/,
     /^Uncertain 555-0199 It is too short/,
@@ -150,6 +152,60 @@ test("every kind of Finding about contact details can be saved", async ({
   ]);
 });
 
+test("Findings about work and a resume in another language can be saved", async ({
+  page,
+  app,
+  browser,
+}) => {
+  const uploadBody = async (page: Page, email: string, body: string[]) => {
+    await signIn(page, app, email);
+    await upload(page, {
+      name: "resume.pdf",
+      mimeType: "application/pdf",
+      buffer: await drawPdf((doc) => drawResume(doc, { body })),
+    });
+  };
+  await uploadBody(page, "jo@example.com", [
+    "Experience",
+    "Warehouse Lead, Example Goods",
+    "Hobbies",
+    "Chess",
+  ]);
+  const findings = (page: Page) =>
+    page.getByRole("tabpanel").getByRole("listitem").getByRole("heading");
+  await expect(findings(page)).toHaveText(["Job dates are missing or unreadable"]);
+  await page.getByRole("button", { name: /Highlight in the PDF/ }).click();
+  await expect(page.getByTestId("highlight")).toBeVisible();
+  await page.getByRole("tab", { name: "Parsed Profile" }).click();
+  await expect(
+    page.getByRole("region", { name: "Other sections" }).getByRole("definition"),
+  ).toHaveText("Found Chess");
+  await expect(page.getByRole("region", { name: "Skills" })).toContainText(
+    "Missing No skills under a heading that we recognise.",
+  );
+
+  const other = await (await browser.newContext()).newPage();
+  await uploadBody(other, "sam@example.com", ["Where I have been", "Example Goods"]);
+  await expect(findings(other)).toHaveText([
+    "No work, education or skills heading recognised",
+  ]);
+
+  const spanish = await (await browser.newContext()).newPage();
+  await uploadBody(spanish, "ana@example.com", [
+    "Experiencia",
+    "Gestión del equipo de noche y de las entregas para los clientes",
+    "Educación",
+  ]);
+  await expect(
+    spanish.getByRole("region", { name: "This resume doesn’t seem to be in English" }),
+  ).toContainText("the Parsed Profile may be wrong");
+  await expect(
+    spanish.getByRole("heading", { name: "No problems found" }),
+  ).toBeVisible();
+  await spanish.getByRole("tab", { name: "Extracted Text" }).click();
+  await expect(spanish.getByRole("tabpanel")).toContainText("Experiencia");
+});
+
 test("an Analysis from before the Parsed Profile still opens", async ({
   page,
   app,
@@ -160,6 +216,21 @@ test("an Analysis from before the Parsed Profile still opens", async ({
   const [saved] = await savedDirectories(app);
   const file = path.join(app.dataDir, "resumes", saved!, "analysis.json");
   const analysis = JSON.parse(readFileSync(file, "utf8"));
+  delete analysis.seemsEnglish;
+
+  // The next version had only contact details in it.
+  const { contact } = analysis.parsedProfile;
+  await writeFile(
+    file,
+    JSON.stringify({ ...analysis, parsedProfile: { contact }, rulesVersion: 2 }),
+  );
+  await page.reload();
+  await page.getByRole("tab", { name: "Parsed Profile" }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("Found Jo Sample");
+  await expect(page.getByRole("tabpanel")).toContainText(
+    "made before we added work, education and skills",
+  );
+
   delete analysis.parsedProfile;
   await writeFile(file, JSON.stringify({ ...analysis, rulesVersion: 1 }));
   await page.reload();

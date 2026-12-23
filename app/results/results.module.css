@@ -124,8 +124,47 @@
   gap: 1rem;
 }
 
-.profile h2 {
+.profile h2,
+.languageNote h2 {
   font-size: 1.375rem;
+}
+
+.profile section + section {
+  margin-top: 1rem;
+}
+
+.entry {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.skills {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--paper);
+  list-style: none;
+}
+
+.skills li,
+.nothing {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.nothing {
+  padding: 1rem 1.25rem;
+  background: var(--paper);
+}
+
+.languageNote {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
 }
 
 .fields {
@@ -176,6 +215,8 @@
   font-family: var(--mono);
   font-size: 0.9375rem;
   overflow-wrap: anywhere;
+  /* Keeps the lines of a description apart. */
+  white-space: pre-line;
 }
 
 .reason {
@@ -241,6 +282,10 @@
   .results {
     grid-template-columns: 1fr 1fr;
     align-items: start;
+  }
+
+  .languageNote {
+    grid-column: 1 / -1;
   }
 
   /* Keeps the PDF in view while a long list of Findings scrolls past. */

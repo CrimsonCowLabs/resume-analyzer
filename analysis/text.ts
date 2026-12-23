@@ -1,6 +1,8 @@
 // How the text of a resume is divided. Shared by everything that fills in the
 // Parsed Profile.
 
+import { readHeading } from "./headings.ts";
+
 export type Line = { start: number; text: string };
 
 export function toLines(text: string): Line[] {
@@ -27,13 +29,13 @@ export function lineFinder(text: string): (at: number) => Line {
   };
 }
 
-const HEADING =
-  /^(?:(?:work|professional|employment|relevant|technical|key|core|career|academic|personal) )?(?:experience|employment|history|work history|education|qualifications|skills|competencies|summary|profile|objective|projects|certifications|publications|languages|interests|awards|references|volunteering)\s?:?$/i;
-
 const MAX_TOP_LINES = 12;
 
 /** Whether a line is the heading of a section other than the contact details. */
-export const isHeading = (line: string) => HEADING.test(line.trim());
+export function isHeading(line: string): boolean {
+  const heading = readHeading(line);
+  return heading !== undefined && heading.kind !== "contact";
+}
 
 /** The lines before the first section, without empty ones. */
 export function topLines(text: string): Line[] {

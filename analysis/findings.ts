@@ -1,8 +1,11 @@
 import { EMAIL, phoneDigits, writtenContacts } from "./contact.ts";
 import { locate, occurrences, toLocation, union } from "./locate.ts";
 import type { ParsedPdf, TextRun } from "./read-pdf.ts";
+import { readSections } from "./sections.ts";
+import { readWork } from "./work.ts";
 import type {
   Finding,
+  Job,
   Location,
   ParsedProfile,
   Severity,
@@ -15,9 +18,17 @@ const rules: Rule[] = [
   noName,
   noEmail,
   noPhone,
+  noSectionHeading,
+  jobDates,
   linkNotWrittenOut,
   contactInMargin,
 ];
+
+/**
+ * Those that look for English words, or for a name as English resumes write it.
+ * They would blame a resume in another language for what we can't read.
+ */
+const needEnglish = new Set<Rule>([noName, noSectionHeading, jobDates]);
 
 const rank: Record<Severity, number> = { critical: 0, warning: 1, note: 2 };
 
@@ -25,8 +36,10 @@ const rank: Record<Severity, number> = { critical: 0, warning: 1, note: 2 };
 export function findProblems(
   pdf: ParsedPdf,
   profile: ParsedProfile,
+  seemsEnglish: boolean,
 ): Finding[] {
   return rules
+    .filter((rule) => seemsEnglish || !needEnglish.has(rule))
     .flatMap((rule) => rule(pdf, profile))
     .sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
@@ -160,6 +173,85 @@ function noPhone(
       fix: "If you want employers to be able to call you, type your number with its area code as ordinary text near the top of the first page.",
     },
   ];
+}
+
+/**
+ * Reports it only when none of the three is there. Someone can have no jobs, or
+ * leave out their skills, so one that is missing isn't a problem in itself.
+ */
+function noSectionHeading(pdf: ParsedPdf): Finding[] {
+  if (pdf.text.trim() === "") return [];
+  const isRecognised = readSections(pdf).some(({ kind }) =>
+    ["work", "education", "skills"].includes(kind),
+  );
+  if (isRecognised) return [];
+  return [
+    {
+      type: "no-section-heading",
+      severity: "warning",
+      title: "No work, education or skills heading recognised",
+      evidence:
+        "No line in the Extracted Text is a heading that we recognise for work, education or skills, so the Parsed Profile has none of them.",
+      likelyCause:
+        "The headings are missing, are part of a picture, use unusual words, or share a line with other text. Parsers use common headings to tell the parts of a resume apart.",
+      fix: "Put a common heading on a line of its own above each part, such as Experience, Education and Skills.",
+    },
+  ];
+}
+
+const MAX_JOBS_LISTED = 5;
+
+/** Reports all the jobs together, because they usually share a cause and a fix. */
+function jobDates(pdf: ParsedPdf): Finding[] {
+  const affected = readWork(readSections(pdf)).filter(
+    ({ job, isSince }) =>
+      job.startDate.status !== "found" || (job.endDate.status !== "found" && !isSince),
+  );
+  const [first] = affected;
+  if (!first) return [];
+
+  const listed = affected
+    .slice(0, MAX_JOBS_LISTED)
+    .map(({ job }) => `${nameOf(job)}: ${describeDates(job)}`);
+  const more = affected.length - listed.length;
+  if (more > 0) listed.push(`And ${more} more.`);
+  const start = first.header[0]!.start;
+  const last = first.header.at(-1)!;
+  const runs = pdf.runs.filter(
+    (run) => run.end > start && run.start < last.start + last.text.length,
+  );
+  return [
+    {
+      type: "job-dates",
+      severity: "warning",
+      title: "Job dates are missing or unreadable",
+      evidence: listed.join(" "),
+      likelyCause:
+        "The dates are left out, incomplete, or written in a way that can be read differently. Parsers use them to work out how long you were in each job.",
+      fix: "Give each job a start and an end on the same line, each with a month and a four-digit year, such as March 2019 – June 2023. For a current job, end with Present.",
+      ...(runs.length > 0 && { location: toLocation(runs) }),
+    },
+  ];
+}
+
+function nameOf({ title, employer }: Job): string {
+  const names = [title, employer].flatMap((field) =>
+    field.status === "missing" ? [] : [`“${shorten(field.value)}”`],
+  );
+  return names.join(", ") || "A job without a title or an employer";
+}
+
+function describeDates({ startDate, endDate }: Job): string {
+  if (startDate.status === "missing" && endDate.status === "missing") {
+    return "no dates that we can read.";
+  }
+  const problems = [startDate, endDate].flatMap((field) =>
+    field.status === "uncertain" ? [`“${field.value}”. ${field.reason}`] : [],
+  );
+  if (endDate.status === "missing" && startDate.status === "found") {
+    problems.push(`“${startDate.value}”, but no end date.`);
+  }
+  return problems.join(" ");
 }
 
 /**

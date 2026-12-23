@@ -2,13 +2,20 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Analysis } from "../analysis";
+import type { Analysis, ParsedProfile } from "../analysis";
 import { database } from "../server/database";
 import { settings } from "../server/settings";
 
-/** An Analysis that may be from before there was a Parsed Profile. */
-export type SavedAnalysis = Omit<Analysis, "parsedProfile"> &
-  Partial<Pick<Analysis, "parsedProfile">>;
+/**
+ * An Analysis that may be from an older version. The first had no Parsed
+ * Profile, and the next had only contact details in it.
+ */
+export type SavedAnalysis = Omit<Analysis, "parsedProfile" | "seemsEnglish"> &
+  Partial<Pick<Analysis, "seemsEnglish">> & {
+    parsedProfile?: SavedProfile;
+  };
+
+export type SavedProfile = Pick<ParsedProfile, "contact"> & Partial<ParsedProfile>;
 
 /**
  * Each Resume has a directory of its own, holding the PDF and its Analysis. The

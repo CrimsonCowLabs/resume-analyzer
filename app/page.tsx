@@ -19,8 +19,7 @@ export default function LandingPage() {
         </p>
         <p className={styles.status}>
           Uploading needs an account. We&rsquo;re still building some parts, so
-          the Parsed Profile has only your contact details, and you can&rsquo;t
-          replace or delete your upload yet.
+          you can&rsquo;t replace or delete your upload yet.
         </p>
       </section>
 

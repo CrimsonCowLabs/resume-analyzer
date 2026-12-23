@@ -6,13 +6,45 @@ export type Analysis = {
   pages: PageSize[];
   /** The text in the PDF's internal order. Untrusted: never use it as markup. */
   extractedText: string;
+  /**
+   * False when the text is clearly in another language. The Parsed Profile may
+   * then be wrong, and Findings that depend on English words are left out.
+   */
+  seemsEnglish: boolean;
   parsedProfile: ParsedProfile;
   /** Most severe first. */
   findings: Finding[];
 };
 
 /** The fields a Generic ATS would fill in from the Extracted Text. */
-export type ParsedProfile = { contact: ContactDetails };
+export type ParsedProfile = {
+  contact: ContactDetails;
+  /** In the order of the text, like every list here. */
+  work: Job[];
+  education: Education[];
+  skills: KnownField[];
+  /** The rest that has a heading we recognise, such as a summary. */
+  otherSections: OtherSection[];
+};
+
+export type Job = {
+  title: Field;
+  employer: Field;
+  startDate: Field;
+  /** A word such as "Present" in a current job. */
+  endDate: Field;
+  /** Its lines, without any page headers and footers between them. */
+  description: Field;
+};
+
+export type Education = {
+  school: Field;
+  degree: Field;
+  /** One date or a period, as it is written. */
+  dates: Field;
+};
+
+export type OtherSection = { heading: string; text: Field };
 
 export type ContactDetails = {
   name: Field;
@@ -46,6 +78,8 @@ export type FindingType =
   | "no-email"
   | "no-phone"
   | "no-name"
+  | "no-section-heading"
+  | "job-dates"
   | "link-not-written-out"
   | "contact-in-margin";
 

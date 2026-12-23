@@ -1,3 +1,4 @@
+import { found, missing, uncertain } from "./fields.ts";
 import { isRegion } from "./places.ts";
 import type { ParsedPdf } from "./read-pdf.ts";
 import {
@@ -37,7 +38,7 @@ export function readContactDetails(pdf: ParsedPdf): ContactDetails {
   if (name) rest = blank(rest, [name]);
 
   return {
-    name: name?.field ?? { status: "missing" },
+    name: name?.field ?? missing,
     email: best(emails),
     phone: best(phones),
     location: best(findLocations(rest, area)),
@@ -49,16 +50,8 @@ export function readContactDetails(pdf: ParsedPdf): ContactDetails {
 function best(matches: Match[]): Field {
   const match =
     matches.find(({ field }) => field.status === "found") ?? matches[0];
-  return match?.field ?? { status: "missing" };
+  return match?.field ?? missing;
 }
-
-const found = (value: string): KnownField => ({ status: "found", value });
-
-const uncertain = (value: string, reason: string): KnownField => ({
-  status: "uncertain",
-  value,
-  reason,
-});
 
 /** Replaces matches with spaces, so that everything else stays in its place. */
 function blank(text: string, matches: Match[]): string {

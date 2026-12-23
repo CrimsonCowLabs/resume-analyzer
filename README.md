@@ -4,7 +4,7 @@ Upload your resume PDF and see it the way an applicant tracking system (ATS) doe
 
 A resume that looks good on screen can come out scrambled once an ATS extracts its text. This project aims to show you what your PDF looks like after you upload it.
 
-**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. After signing up by emailed link, you can add a passkey in settings and sign in with that. The Parsed Profile has only contact details so far, and you can't replace or delete a Resume yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
+**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. After signing up by emailed link, you can add a passkey in settings and sign in with that. You can't replace or delete a Resume yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
 
 The app is served under the path `/resumeanalyzer`, in development as well as in production.
 
@@ -103,7 +103,7 @@ In development you need no settings. Signups are closed as usual, so open them w
 | `npm run test:image` | Builds the Docker image and runs the tests tagged `@image` against its container, then an upload in a copy with the test support below |
 | `npm run test:notifier-image` | Builds the outage notifier's image, then tests it and the example proxy configuration in containers. Needs Linux |
 
-The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows it. `contact.ts` fills in the contact details of the Parsed Profile, `text.ts` divides a resume's text into sections and lines, and `findings.ts` holds a rule for each kind of Finding. When a change there, or a new version of PDF.js, can change an Analysis, increase `RULES_VERSION`.
+The code that turns a PDF into an Analysis is in `analysis/`, and `app/` shows it. `contact.ts`, `work.ts`, `education.ts` and `skills.ts` each fill in a part of the Parsed Profile. `headings.ts` knows the headings, `sections.ts` divides a resume at them, `entries.ts` has what jobs and education share, `dates.ts` finds dates, `text.ts` splits text into lines, and `language.ts` tells whether a resume is in English. `findings.ts` holds a rule for each kind of Finding. When a change there, or a new version of PDF.js, can change an Analysis, increase `RULES_VERSION`.
 
 Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them into `public/fixtures/` for the Sample Analysis and `tests/fixtures/` for the tests. Tests that need many small variations draw them with `tests/support/draw-resume.ts`.
 

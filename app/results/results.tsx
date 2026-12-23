@@ -17,12 +17,22 @@ export function Results({
   analysis: SavedAnalysis;
   pdfUrl: string;
 }) {
-  const { findings, extractedText, parsedProfile, pages } = analysis;
+  const { findings, extractedText, parsedProfile, pages, seemsEnglish } = analysis;
   const [selected, setSelected] = useState<number | null>(null);
   const finding = selected === null ? undefined : findings[selected];
 
   return (
     <div className={styles.results}>
+      {seemsEnglish === false && (
+        <section aria-labelledby="language-note" className={styles.languageNote}>
+          <h2 id="language-note">This resume doesn&rsquo;t seem to be in English</h2>
+          <p>
+            We only know how to read English resumes, so the Parsed Profile may be
+            wrong. We also skipped the checks of your name, section headings and
+            job dates. The Extracted Text isn&rsquo;t affected.
+          </p>
+        </section>
+      )}
       <Tabs
         label="Analysis"
         tabs={[
