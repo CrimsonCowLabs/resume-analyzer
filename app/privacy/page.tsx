@@ -18,10 +18,9 @@ export default function PrivacyPage() {
           rest of the website it is part of.
         </p>
         <p className={styles.notice}>
-          You can&rsquo;t replace or delete your Resume, add a passkey or
-          delete your account yet, and the 90-day cleanup isn&rsquo;t running.
-          We&rsquo;re still building these. This page describes how they will
-          work.
+          You can&rsquo;t replace or delete your Resume or delete your account
+          yet, and the 90-day cleanup isn&rsquo;t running. We&rsquo;re still
+          building these. This page describes how they will work.
         </p>
       </div>
 
@@ -58,23 +57,27 @@ export default function PrivacyPage() {
         </p>
         <p>
           Signing in sets one cookie, which keeps you signed in for up to 30
-          days.
+          days. Adding a passkey or signing in with one sets another, which
+          matches your device&rsquo;s answer to your request and lasts 5
+          minutes.
         </p>
         <p>
           To prevent abuse, we count requests for sign-in links by email address
-          and by internet (IP) address, and we count uploads by account. We
-          store a scrambled code for each, not the address or account itself. A
-          code normally counts for an hour and is deleted the next time anyone
-          asks for a link or uploads a PDF.
+          and by internet (IP) address. We count attempts to add or use a passkey
+          by IP address, and uploads by account. We store a scrambled code for
+          each, not the address or account itself. A code normally counts for an
+          hour and is deleted the next time anyone asks for a link, adds or uses
+          a passkey, or uploads a PDF.
         </p>
         <p>
           If something goes wrong, our server&rsquo;s logs can include your IP
           address.
         </p>
         <p>
-          If you ask for a link and don&rsquo;t use it, we keep your email
-          address with that request. It is deleted when someone next uses a link
-          after yours has expired.
+          If you ask for a link and don&rsquo;t use it, or start adding a passkey
+          and don&rsquo;t finish, we keep your email address with that request.
+          It is deleted when someone next uses a link or a passkey after yours
+          has expired.
         </p>
       </section>
 
@@ -119,6 +122,12 @@ export default function PrivacyPage() {
         <p>
           You can delete your Resume whenever you like. The PDF and its Analysis
           are removed immediately and permanently. Your account stays.
+        </p>
+        <h3>Remove a passkey</h3>
+        <p>
+          You can remove a passkey in your settings. What we store about it is
+          deleted immediately, and you&rsquo;re signed out on your other devices.
+          The secret half stays on your device until you delete it there.
         </p>
         <h3>Delete your account</h3>
         <p>

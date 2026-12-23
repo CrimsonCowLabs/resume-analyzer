@@ -64,3 +64,11 @@ main.main {
 .problem {
   color: var(--critical);
 }
+
+.passkey {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--rule);
+}

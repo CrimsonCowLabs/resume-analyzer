@@ -40,6 +40,15 @@ test("the app won't start without the settings it needs, and names them all", as
   expect(message).toContain("exited with code 1");
 });
 
+test("passkeys can belong to a parent of the site's domain", async () => {
+  const app = await startApp({
+    ...production,
+    PUBLIC_ORIGIN: "https://app.example.com",
+    PASSKEY_DOMAIN: "example.com",
+  });
+  await app.stop();
+});
+
 for (const [name, value] of [
   ["TEST_SUPPORT_DIR", "/tmp/resume-analyzer-never-made"],
   ["AUTH_SECRET", "too-short"],
@@ -48,6 +57,12 @@ for (const [name, value] of [
   ["PUBLIC_ORIGIN", "example.com"],
   ["SIGNUPS_OPEN", "yes"],
   ["LINKS_PER_EMAIL", "0"],
+  ["PASSKEY_DOMAIN", "example.org"],
+  ["PASSKEY_DOMAIN", "app.example.com"],
+  ["PASSKEY_DOMAIN", "ample.com"],
+  ["PASSKEY_DOMAIN", "com"],
+  ["PASSKEY_DOMAIN", "https://example.com"],
+  ["PASSKEY_TRIES_PER_CLIENT", "0"],
   ["UPLOADS_PER_USER", "0"],
   ["TRUSTED_PROXIES", "proxy.example.com"],
   ["TRUSTED_PROXIES", "192.0.2.0/33"],

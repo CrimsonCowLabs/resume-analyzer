@@ -4,7 +4,7 @@ Upload your resume PDF and see it the way an applicant tracking system (ATS) doe
 
 A resume that looks good on screen can come out scrambled once an ATS extracts its text. This project aims to show you what your PDF looks like after you upload it.
 
-**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. You can't replace or delete it yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
+**Status:** early. You can open a Sample Analysis of a made-up resume at `/resumeanalyzer/sample`, or sign in, upload your own and come back to its Analysis later. After signing up by emailed link, you can add a passkey in settings and sign in with that. You can't replace or delete it yet. Follow progress in [Issues](https://github.com/CrimsonCowLabs/resume-analyzer/issues).
 
 The app is served under the path `/resumeanalyzer`, in development as well as in production.
 
@@ -25,6 +25,7 @@ docker compose up --build
 | Setting                 | Default            | Meaning                                                        |
 | ----------------------- | ------------------ | -------------------------------------------------------------- |
 | `PUBLIC_ORIGIN`         | required           | Address visitors use, without the path                         |
+| `PASSKEY_DOMAIN`        | host of `PUBLIC_ORIGIN` | Domain passkeys are registered to: that host or a parent domain. Changing it stops existing passkeys working |
 | `AUTH_SECRET`           | required           | Random secret of at least 32 characters that signs cookies     |
 | `RESEND_API_KEY`        | required           | Key for sending email through [Resend](https://resend.com)     |
 | `EMAIL_FROM`            | required           | Sender of the app's email, on a domain verified in Resend      |
@@ -32,6 +33,8 @@ docker compose up --build
 | `LINKS_PER_EMAIL`       | `5`                | Magic links that can be requested for one email address        |
 | `LINKS_PER_CLIENT`      | `20`               | Magic links that can be requested by one client address        |
 | `LINKS_WINDOW_MINUTES`  | `60`               | Period those two limits cover                                  |
+| `PASSKEY_TRIES_PER_CLIENT` | `60`            | Times one client address can start signing in with a passkey, and start adding one |
+| `PASSKEY_TRIES_WINDOW_MINUTES` | `60`        | Period those two limits cover                                  |
 | `UPLOADS_PER_USER`      | `10`               | PDFs one User can upload, counting those that are rejected     |
 | `UPLOADS_WINDOW_MINUTES` | `60`              | Period that limit covers                                       |
 | `TRUSTED_PROXIES`       | none               | Reverse proxies allowed to say who the client is               |
@@ -110,7 +113,7 @@ Every resume in this repo is made up. `scripts/make-fixtures.mjs` draws them int
 
 The privacy page, `app/privacy/page.tsx`, says what the app stores, who could see it and how it is removed. Update it in the same change as anything that makes it untrue.
 
-`accounts/` holds sign-in and sessions, on top of [Better Auth](https://www.better-auth.com). `currentUser()` there returns the signed-in User. `server/` holds what features share: settings, the database and its migrations, email and rate limits.
+`accounts/` holds sign-in, passkeys and sessions, on top of [Better Auth](https://www.better-auth.com). `currentUser()` there returns the signed-in User. `server/` holds what features share: settings, the database and its migrations, email and rate limits.
 
 The tests start their own copies of the app on free ports, each with a temporary data directory, so they can run beside each other and beside `npm run dev`. The outage notifier's tests load their fake inbox and clock from `tests/support/`, so its own code has no test mode. For the app, `TEST_SUPPORT_DIR` gives its copies a fake inbox and a clock that tests can move. The app refuses to start with it unless `PUBLIC_ORIGIN` is on localhost.
 

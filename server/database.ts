@@ -22,6 +22,9 @@ const migrations = [
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL UNIQUE REFERENCES user(id) ON DELETE CASCADE
   ) STRICT;`,
+  // Better Auth doesn't refuse a passkey that another User already has. With a
+  // copy, someone could have that User sign in to the wrong account.
+  `CREATE UNIQUE INDEX passkey_credential ON passkey (credentialID);`,
 ];
 
 /** The one connection that everything shares, Better Auth included. */

@@ -9,6 +9,7 @@ export async function AccountNav() {
   return (
     <form action={signOutAction} className="account">
       <Link href="/resume">Your Resume</Link>
+      <Link href="/settings">Settings</Link>
       <span>{user.email}</span>
       <button type="submit">Sign out</button>
     </form>

@@ -6,7 +6,8 @@ import { z } from "zod";
 import { clientAddress } from "../server/client-address";
 import { consumeLimits } from "../server/rate-limit";
 import { settings } from "../server/settings";
-import { auth } from "./auth";
+import { auth, deleteExpiredRequests } from "./auth";
+import { cookieOnly } from "./cookie-only";
 
 export type User = { id: string; email: string };
 
@@ -68,6 +69,7 @@ export async function completeSignIn(
   token: string,
 ): Promise<"signed-in" | "invalid-link" | "signups-closed"> {
   await requireOwnOrigin();
+  await deleteExpiredRequests();
   try {
     // No headers, so that the session doesn't record the visitor's browser.
     await auth().api.magicLinkVerify({
@@ -95,10 +97,6 @@ export async function signOut(): Promise<void> {
 async function hasAccount(email: string): Promise<boolean> {
   const { internalAdapter } = await auth().$context;
   return (await internalAdapter.findUserByEmail(email)) !== null;
-}
-
-async function cookieOnly(): Promise<Headers> {
-  return new Headers({ cookie: (await headers()).get("cookie") ?? "" });
 }
 
 /**

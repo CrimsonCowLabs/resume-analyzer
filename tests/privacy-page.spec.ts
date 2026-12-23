@@ -50,7 +50,8 @@ test.describe("privacy page", { tag: "@image" }, () => {
       ).toBeVisible();
     }
     await expect(stored).toContainText("analysed on our server");
-    await expect(stored).toContainText("count uploads by account");
+    await expect(stored).toContainText("uploads by account");
+    await expect(stored).toContainText("lasts 5 minutes");
   });
 
   test("says who could see it", async ({ page }) => {
@@ -82,6 +83,7 @@ test.describe("privacy page", { tag: "@image" }, () => {
     const removal = section(page, "How to remove it");
     for (const name of [
       "Delete your Resume",
+      "Remove a passkey",
       "Delete your account",
       "If you stop signing in",
       "Backups",
@@ -99,12 +101,12 @@ test.describe("privacy page", { tag: "@image" }, () => {
     const notice = page.getByText("We’re still building these");
     for (const part of [
       "replace or delete your Resume",
-      "passkey",
       "delete your account",
       "90-day cleanup",
     ]) {
       await expect(notice).toContainText(part);
     }
+    await expect(notice).not.toContainText("passkey");
   });
 
   test("fits the width of a small phone", async ({ page }) => {

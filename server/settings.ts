@@ -4,6 +4,8 @@ import { once } from "./once";
 export type Settings = {
   /** Scheme, host and port that visitors use, without the base path. */
   publicOrigin: string;
+  /** The domain passkeys belong to: the host of `publicOrigin`, or a parent. */
+  passkeyDomain: string;
   authSecret: string;
   dataDir: string;
   signupsOpen: boolean;
@@ -16,6 +18,8 @@ export type Settings = {
   linksPerEmail: number;
   linksPerClient: number;
   linksWindowMinutes: number;
+  passkeyTriesPerClient: number;
+  passkeyTriesWindowMinutes: number;
   uploadsPerUser: number;
   uploadsWindowMinutes: number;
   /** The proxies whose word is taken for a client's address. */
@@ -57,6 +61,15 @@ function read(env: NodeJS.ProcessEnv): Settings {
     );
   } else if (origin && url?.protocol !== "https:" && !isLocal) {
     problems.push("PUBLIC_ORIGIN must use https unless its host is localhost.");
+  }
+
+  const host = url?.hostname ?? "";
+  const passkeyDomain = optional("PASSKEY_DOMAIN")?.toLowerCase() ?? host;
+  const isParent = passkeyDomain.includes(".") && host.endsWith(`.${passkeyDomain}`);
+  if (passkeyDomain !== host && !isParent) {
+    problems.push(
+      "PASSKEY_DOMAIN must be the host in PUBLIC_ORIGIN or a parent domain of it, such as example.com for https://app.example.com.",
+    );
   }
 
   const authSecret = required(
@@ -108,6 +121,7 @@ function read(env: NodeJS.ProcessEnv): Settings {
 
   const result: Settings = {
     publicOrigin: origin,
+    passkeyDomain,
     authSecret,
     dataDir,
     signupsOpen: signups === "true",
@@ -116,6 +130,8 @@ function read(env: NodeJS.ProcessEnv): Settings {
     linksPerEmail: wholeNumber("LINKS_PER_EMAIL", 5),
     linksPerClient: wholeNumber("LINKS_PER_CLIENT", 20),
     linksWindowMinutes: wholeNumber("LINKS_WINDOW_MINUTES", 60),
+    passkeyTriesPerClient: wholeNumber("PASSKEY_TRIES_PER_CLIENT", 60),
+    passkeyTriesWindowMinutes: wholeNumber("PASSKEY_TRIES_WINDOW_MINUTES", 60),
     uploadsPerUser: wholeNumber("UPLOADS_PER_USER", 10),
     uploadsWindowMinutes: wholeNumber("UPLOADS_WINDOW_MINUTES", 60),
     trustedProxies,

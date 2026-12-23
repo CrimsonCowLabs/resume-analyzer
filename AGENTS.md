@@ -12,7 +12,7 @@ Install with `npm ci`, and once with `npx playwright install chromium`.
 - `npm run typecheck`
 - `npm run build`
 - `npm test`: builds, then runs every test. After a build, `npm run test:only -- tests/<file>` runs one file; it tests the last build, so rebuild after changing the app.
-- `npm run test:image`: builds the Docker image and runs the tests tagged `@image` against it.
+- `npm run test:image`: builds the Docker image, runs the tests tagged `@image` against it, then starts it again with a fake inbox to sign in and upload.
 
 `npm run lint` and `npm run typecheck` can run together. Don't run two builds in one checkout at once: `npm test` includes one.
 

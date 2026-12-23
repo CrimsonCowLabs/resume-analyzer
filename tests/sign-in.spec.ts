@@ -241,6 +241,9 @@ test("Better Auth's own endpoints can't be reached", async ({ app }) => {
     ["POST", "sign-in/magic-link"],
     ["GET", "magic-link/verify?token=made-up"],
     ["GET", "get-session"],
+    ["GET", "passkey/generate-authenticate-options"],
+    ["POST", "passkey/verify-authentication"],
+    ["GET", "passkey/list-user-passkeys"],
   ] as const) {
     const response = await fetch(
       `${app.origin}${BASE_PATH}/api/auth/${endpoint}`,

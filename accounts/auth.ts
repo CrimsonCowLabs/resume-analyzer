@@ -1,3 +1,4 @@
+import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { nextCookies } from "better-auth/next-js";
@@ -11,6 +12,9 @@ import { LINK_MINUTES } from "./link-minutes";
 
 const SESSION_DAYS = 30;
 
+/** How recently someone must have signed in to add a passkey. */
+const RECENT_SIGN_IN_HOURS = 24;
+
 /**
  * Better Auth, for use inside this module only. None of its own HTTP endpoints
  * are served: they would bypass the button that confirms a sign-in and our rate
@@ -23,8 +27,20 @@ export async function migrateAccountTables() {
   await runMigrations();
 }
 
+/**
+ * Deletes expired magic links and passkey challenges, which can hold an email
+ * address. Better Auth does this only for magic links, and not every time.
+ */
+export async function deleteExpiredRequests() {
+  const { adapter } = await auth().$context;
+  await adapter.deleteMany({
+    model: "verification",
+    where: [{ field: "expiresAt", operator: "lt", value: new Date() }],
+  });
+}
+
 function create() {
-  const { publicOrigin, authSecret, signupsOpen } = settings();
+  const { publicOrigin, passkeyDomain, authSecret, signupsOpen } = settings();
   return betterAuth({
     baseURL: publicOrigin,
     basePath: `${BASE_PATH}/api/auth`,
@@ -39,6 +55,9 @@ function create() {
     session: {
       expiresIn: SESSION_DAYS * 24 * 60 * 60,
       disableSessionRefresh: true,
+      // A passkey outlasts the session that added it, so someone who finds a
+      // device signed in can't use it to give themselves lasting access.
+      freshAge: RECENT_SIGN_IN_HOURS * 60 * 60,
     },
     advanced: {
       cookiePrefix: "resume-analyzer",
@@ -76,6 +95,19 @@ function create() {
               "If you didn't ask for it, you can ignore this email.",
             ].join("\n\n"),
           }),
+      }),
+      passkey({
+        rpID: passkeyDomain,
+        rpName: "Resume Analyzer",
+        origin: publicOrigin,
+        authenticatorSelection: {
+          // The passkey itself says whose it is, so nobody types an address.
+          residentKey: "required",
+          // A passkey is all it takes to sign in, so having the device isn't
+          // enough: it must also check a fingerprint, face or PIN.
+          userVerification: "required",
+        },
+        advanced: { webAuthnChallengeCookie: "passkey_challenge" },
       }),
       // Passes cookies on to Next.js. Better Auth needs it to come last.
       nextCookies(),

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, signupsOpen } from "../../accounts";
+import { PasskeySignIn } from "./passkey-sign-in";
 import { RequestLinkForm } from "./request-link-form";
 import styles from "./sign-in.module.css";
 
@@ -31,6 +32,7 @@ export default async function SignInPage() {
         <Link href="/privacy">what we store and who could see it</Link>.
       </p>
       <RequestLinkForm signupsOpen={open} />
+      <PasskeySignIn />
     </main>
   );
 }
